@@ -2,10 +2,11 @@
 // its character offset belong to navigation and are never rewritten here.
 const boilerplate=/^(?:可以从以下|以下是|下面(?:是|我|从)|当然可以|好的[，。！]|希望(?:以上|这些)|总的来说[，：]|here (?:are|is)|certainly\b)/i
 function sentences(text){
- return (text.match(/[^。！？!?；;\n]+[。！？!?]?/g)||[])
+ const prose=text.replace(/```[\s\S]*?(?:```|$)|\$\$[\s\S]*?\$\$/g,'\n')
+ return [...new Set((prose.match(/[^。！？!?；;\n]+[。！？!?]?/g)||[])
   .map(s=>s.trim().replace(/^(?:#{1,6}\s*|[-*•]\s+|\d+[.)、]\s*)/,'').replace(/\*\*|`/g,''))
   .map(s=>s.replace(/^(?:可以从以下[^：:，,]{0,18}|以下是[^：:，,]{0,18}|当然可以|好的)[：:，,]\s*/,''))
-  .filter(Boolean)
+  .filter(Boolean))]
 }
 function words(text){
  const lower=text.toLowerCase()
@@ -43,7 +44,8 @@ export function assignTitles(nodes,doc){
  }
  const repliesTo=new Map(nodes.filter(n=>summaries.has(n.id)).map(n=>[n.parent,summaries.get(n.id)]))
  for(const n of nodes){
-  let title=summaries.get(n.id)||compact(n.quote)
+  const core=n.quote.replace(/^(?:请帮我看看|麻烦你帮我|能不能帮我|我想请问)[，,：:\s]*/,'')
+  let title=summaries.get(n.id)||compact(core||n.quote)
   const answer=repliesTo.get(n.uid)
   if(answer&&!summaries.has(n.id)&&/^(?:继续|具体呢|怎么做|举个例子|展开|为什么|可以吗|然后呢)[？?。！!]*$/.test(n.quote)){
    title=compact(n.quote+' '+answer)

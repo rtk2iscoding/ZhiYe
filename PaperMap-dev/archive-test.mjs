@@ -22,7 +22,7 @@ try{
  try{
  await see('180 / 180 条消息')
  await chat.evaluate(()=>{document.querySelector('[data-message-id=m2]').textContent='修改后的版本。'})
- await p.locator('.quote').filter({hasText:'修改后的版本'}).first().waitFor()
+ await p.locator('.turn-jump').filter({hasText:'修改后的版本'}).first().waitFor()
  await chat.evaluate(()=>{const box=document.querySelector('main');[...box.children].slice(0,160).forEach(el=>el.remove());box.scrollTop=1100})
  await see('20 / 180 条消息')
  await p.reload();await chat.bringToFront();await see('20 / 180 条消息')
@@ -31,7 +31,7 @@ try{
  assert.equal(await p.locator('article .full').innerText(),first)
  assert.equal(await scroll(),before)
  assert.equal(await chat.locator('[data-message-id=m0]').count(),0)
- await p.screenshot({path:'../screenshots/提示词检索.png'})
+ 
  console.log('PASS cached full prompt after reload, scroll',before,await scroll())
  await click('管理');await click('暂停采集')
  await ctx.grantPermissions(['clipboard-read','clipboard-write'])

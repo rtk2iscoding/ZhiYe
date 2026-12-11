@@ -46,3 +46,11 @@ const flattened=['主题用哪些比较好','五、推荐组合 '+bilingual.join
 const tree=build({...start,rows:flattened.map((text,i)=>({...row(text,i),role:i%2?'assistant':'user'}))})
 for(const i of [2,4,6])assert.equal(tree[i].topicSource,tree[0].uid)
 console.log('PASS flattened bilingual topics share source')
+import {addOptions} from './topics.js'
+import {LocalTopicClassifier} from './local-classifier.js'
+const aliases=[]
+addOptions(aliases,tree[0],'1. 停顿又称语流中断\n2. 语流中断')
+assert.equal(aliases[0].options.length,1)
+const cold=new LocalTopicClassifier()
+cold.learn(aliases[0].options[0],'语流中断体现紧张')
+assert.equal(cold.predict('语流中断',tree[0]).weak,true)

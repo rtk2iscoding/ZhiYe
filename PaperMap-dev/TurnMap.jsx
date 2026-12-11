@@ -36,7 +36,7 @@ function Card({data}){
  title="拖到另一个问答节点以更改归属" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onLostPointerCapture={clearTarget}>⠿</span>
  {count>0&&<button className="nodrag" aria-expanded={!collapsed} onClick={toggle}>{collapsed?'展开':'收起'} · {count}</button>}</div>
  {[...card.questions,...card.answers].map(n=><div className="turn-line" key={n.uid}>
- <button className="nodrag turn-jump" title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}</button>
+ <button className="nodrag turn-jump" title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
  <button className="nodrag" disabled={!editable} title="编辑节点" onClick={()=>rename(n)}>⋯</button>
  {card.answers.includes(n)&&<button className="nodrag" disabled={!editable} title="删除此回答" onClick={()=>remove(n)}>×</button>}
  </div>)}
@@ -93,5 +93,5 @@ export default function TurnMap({tree,fold,toggle,jump,rename,remove,move,editab
 }
 function CardPlain({data}){
  const {card,jump,rename,remove,editable}=data
- return <article className="outline-turn">{data.count>0&&<button onClick={data.toggle}>{data.collapsed?'展开':'收起'}</button>}{[...card.questions,...card.answers].map(n=><div key={n.uid}><button onClick={()=>jump(n)}>{card.questions.includes(n)?'问':'答'} · {n.label}</button><button disabled={!editable} onClick={()=>rename(n)}>⋯</button>{card.answers.includes(n)&&<button disabled={!editable} onClick={()=>remove(n)}>×</button>}</div>)}</article>
+ return <article className="outline-turn">{data.count>0&&<button onClick={data.toggle}>{data.collapsed?'展开':'收起'}</button>}{[...card.questions,...card.answers].map(n=><div key={n.uid}><button onClick={()=>jump(n)}>{card.questions.includes(n)?'问':'答'} · {n.label}{n.pendingTopic&&<small> · 待确认</small>}</button><button disabled={!editable} onClick={()=>rename(n)}>⋯</button>{card.answers.includes(n)&&<button disabled={!editable} onClick={()=>remove(n)}>×</button>}</div>)}</article>
 }

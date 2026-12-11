@@ -26,18 +26,18 @@ try{
    div.style.whiteSpace='pre-wrap';div.textContent=r.text;document.querySelector('main').append(div)
   }},batch)
   const last=batch.at(-1)
-  await panel.locator('.quote').filter({hasText:last.text}).first().waitFor()
+  await panel.locator('.turn-jump').filter({hasText:last.text}).first().waitFor()
  }
  await panel.reload();await chat.bringToFront()
- await panel.getByText('脑图',{exact:true}).click()
+ 
  const edges=panel.locator('.react-flow__edge')
- await edges.nth(expected.length-2).waitFor({state:'attached'})
- const key=i=>encodeURIComponent(JSON.stringify(['m'+i,0]))
- for(let i=1;i<expected.length;i++){
+ await edges.nth(5).waitFor({state:'attached'})
+ const key=i=>'m'+(i-i%2)
+ for(let i=2;i<expected.length;i+=2){
   const element=panel.locator('[data-id="'+('e'+key(i))+'"]')
   // React Flow exposes source and target in its accessible edge label.
   const label=await element.getAttribute('aria-label')
   assert.ok(label?.includes(key(expected[i]))&&label.includes(key(i)),label)
  }
- console.log('PASS Chrome rendered all 13 expected edges after incremental capture and reload: B and C share A; B resumes at m7')
+ console.log('PASS Chrome rendered all 6 expected card edges after incremental capture and reload: B and C share A; B resumes at m7')
 }finally{await ctx.close()}

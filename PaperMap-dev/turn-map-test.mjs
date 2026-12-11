@@ -6,6 +6,11 @@ const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless
 try{
  const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker')
  const chat=ctx.pages()[0],p=await ctx.newPage()
+ await p.addInitScript(()=>{
+  // A real side panel keeps the conversation tab active throughout interaction.
+  const query=chrome.tabs.query.bind(chrome.tabs)
+  chrome.tabs.query=async filter=>filter.active?query({currentWindow:true,url:'https://chatgpt.com/*'}):query(filter)
+ })
  const text=['A 有哪些研究方向？','两个方向：心理描写和情绪表达。','先聊心理描写。','用停顿表达犹豫。','如何标注？','标注停顿时长。','转到情绪表达。','对比情绪强度。']
  await ctx.route('https://chatgpt.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main>'+text.map((s,i)=>'<div data-message-id="m'+i+'" data-message-author-role="'+(i%2?'assistant':'user')+'">'+s+'</div>').join('')+'</main>'}))
  await chat.goto('https://chatgpt.com/c/map')

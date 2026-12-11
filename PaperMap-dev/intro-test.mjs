@@ -21,7 +21,7 @@ try{
   const el=document.createElement('div');el.dataset.messageId=r.id;el.dataset.messageAuthorRole=r.role;el.style.whiteSpace='pre-wrap';el.textContent=r.text;document.querySelector('main').append(el)
  }},normalized)
  const panel=await ctx.newPage();await panel.goto(new URL('panel.html',sw.url()).href);await chat.bringToFront()
- await panel.locator('section .quote').nth(graph.length-1).waitFor()
+ await panel.locator('.turn-jump').nth(graph.length-1).waitFor()
  for(const i of [5,7,9]){
   const r=rows[i],idx=graph.findIndex(n=>n.id===r.id)
   // Force a React remount with a different message ID and a shifted text offset.
@@ -30,23 +30,23 @@ try{
    el.dataset.messageId=id+'-new';el.prepend('  ')
   },r.id)
   const start=performance.now()
-  await panel.locator('section .quote').nth(idx).click()
+  await panel.locator('.turn-jump').nth(idx).click()
   await chat.waitForFunction(id=>getSelection().anchorNode?.parentElement.closest('[data-message-id]')?.dataset.messageId===id+'-new',r.id,{timeout:4000})
   assert.equal(await chat.evaluate(()=>[...CSS.highlights.get('papermap')][0].toString()),graph[idx].quote)
   console.log('PASS branch and answer',i,'click to verified highlight',Math.round(performance.now()-start),'ms')
   await chat.evaluate(id=>{document.querySelector('[data-message-id="'+CSS.escape(id+'-new')+'"]').dataset.messageId=id},r.id)
  }
- await panel.getByText('脑图',{exact:true}).click()
- const topicIds=[4,6,8].map(i=>encodeURIComponent(graph.find(n=>n.id===rows[i].id).uid))
- const source=encodeURIComponent(graph.find(n=>n.id===rows[2].id).uid)
+ 
+ const topicIds=[4,6,8].map(i=>rows[i].id)
+ const source=rows[2].id
  const coords=[]
  for(const id of topicIds){
   const edge=panel.locator('[data-id="e'+id+'"]')
   assert.ok((await edge.getAttribute('aria-label')).includes(source))
   coords.push(await panel.locator('.react-flow__node[data-id="'+id+'"]').evaluate(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return [m.e,m.f]}))
  }
- assert.equal(new Set(coords.map(c=>c[0])).size,1)
- assert.equal(new Set(coords.map(c=>c[1])).size,3)
+ assert.equal(new Set(coords.map(c=>c[1])).size,1)
+ assert.equal(new Set(coords.map(c=>c[0])).size,3)
  console.log('PASS three rendered sibling positions',coords)
  if(process.argv[2]){
   const probe='回到刚才讲人物情绪的那一点'
@@ -59,11 +59,11 @@ try{
    el.dataset.messageId='implicit';el.dataset.messageAuthorRole='user'
    el.textContent=text;document.querySelector('main').append(el)
   },probe)
-  const id=encodeURIComponent(JSON.stringify(['implicit',0]))
+  const id='implicit'
   const rendered=panel.locator('[data-id="e'+id+'"]')
   await rendered.waitFor({state:'attached'})
   const edgeLabel=decodeURIComponent(await rendered.getAttribute('aria-label'))
-  assert.ok(edgeLabel.includes(JSON.stringify([expected.id]).slice(0,-1)+','),edgeLabel)
+  assert.ok(edgeLabel.includes(rows[6].id),edgeLabel)
   console.log('PASS held-out Chinese follow-up attached to the prior Emotionally Charged Dialogue reply in rendered Chrome map')
  }
 }finally{await ctx.close()}

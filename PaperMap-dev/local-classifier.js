@@ -24,7 +24,7 @@ export class LocalTopicClassifier{
  }
  predict(quote,scope){
   const classes=[...this.classes].filter(([topic])=>topic.source.root===scope.root&&topic.source.version===scope.version)
-  if(classes.length<2)return
+  if(!classes.length)return
   const terms=[...new Set(features(quote))].filter(t=>classes.some(([,c])=>c.words.has(t)))
   if(!terms.length)return
   // Smooth word probabilities with the shared vocabulary; equal topic priors avoid favoring longer branches.
@@ -35,7 +35,7 @@ export class LocalTopicClassifier{
    return {topic,score,matched:terms.filter(t=>c.words.has(t)).length}
   }).sort((a,b)=>b.score-a.score)
   const [best,second]=scores
-  if(best.matched<Math.ceil(terms.length/2)||best.score-second.score<Math.log(4))return
-  return best.topic
+  const weak=!second||best.matched<Math.ceil(terms.length/2)||best.score-second.score<Math.log(4)
+  return {topic:best.topic,weak}
  }
 }

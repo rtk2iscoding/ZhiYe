@@ -25,11 +25,11 @@ export function optionsIn(text){
   const inline=inlineText.match(/(?:方向|话题|选项|方面|角度|主题|分支|包括|分为|分别是|可以从|提出了?|提供了?|探讨|讨论|有)[：:\s]*(?:分别是|分别为|包括|是|有|为)?[：:\s]*([^。！？\n]+)/)
   if(inline){
    const parts=inline[1].split(/、|，|,|以及|和|与|或/)
-   if(parts.length>=2)names.push(...parts.map(part=>terms(part.replace(/(?:这)?两个(?:方向|话题|选项).*$/,''))))
+   if(parts.length>=2&&!/[?？]/.test(inline[1])&&!/如何|怎么|哪些/.test(inline[1]))names.push(...parts.map(part=>terms(part.replace(/(?:这)?两个(?:方向|话题|选项).*$/,''))))
   }
  }
  const result=[...new Set(names.filter(Boolean))]
- return result.length>=2?result:[]
+ return result
 }
 function normalize(text){return clean(text).toLowerCase().replace(/\s+/g,' ')}
 function mentions(text,label){
@@ -55,7 +55,7 @@ export function addOptions(groups,owner,text){
   const full=normalize(name)
   const bare=full.replace(/^(?:方向|话题|选项|方面|角度)\s*/,'').trim()
   const bilingual=bare.match(/^(?:[\d.\\]+\s*)?([a-z][a-z ’'&–-]+?)\s*[（(]([^（）()]+)[）)]/i)
-  const aliases=[full,bare,...(bilingual?[bilingual[1].trim(),bilingual[2].trim()]:[])]
+  const aliases=[full,bare,...bare.split(/(?:又称|亦称|又名|也称|即称)/).map(s=>s.trim()),...(bilingual?[bilingual[1].trim(),bilingual[2].trim()]:[])]
   return {aliases:[...new Set(aliases.filter(Boolean))],source:owner,tip:null}
  })
  const distinct=[]
@@ -64,5 +64,5 @@ export function addOptions(groups,owner,text){
   if(prior)prior.aliases=[...new Set([...prior.aliases,...option.aliases])]
   else distinct.push(option)
  }
- if(distinct.length>=2)groups.push({owner,options:distinct})
+ if(distinct.length)groups.push({owner,options:distinct})
 }

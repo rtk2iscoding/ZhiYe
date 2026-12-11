@@ -50,7 +50,7 @@ export function route(doc){
    const quote=m[0].trim()
    if(!quote||r.role==='assistant'&&/^(?:Worked for|Thought for|用时|已思考)\s*[0-9分秒小时ms. ]+$/i.test(quote))continue
    const start=m.index+m[0].indexOf(quote),uid=JSON.stringify([r.id,start])
-   let option,fromModel=false
+   let option,fromModel=false,pendingTopic
    let parent=active,kind='追问',version=active?.version||''
    if(r.role==='assistant')kind='回复'
    else{
@@ -69,7 +69,9 @@ export function route(doc){
     }else{
      if(!anchorChosen&&active)option=matchOption(groups,quote,version,active.root)
      if(!option&&active&&!anchorChosen&&!/比较|对比|区别|另开|另一个|换个角度|搁置|放弃/.test(quote)){
-      option=model.predict(quote,active)
+      const prediction=model.predict(quote,active)
+      if(prediction?.weak)pendingTopic=prediction.topic.aliases[0]
+      else option=prediction?.topic
       fromModel=!!option
      }
      if(option)parent=option.tip||option.source
@@ -94,6 +96,7 @@ export function route(doc){
    anchorChosen=false
    if(!parent&&kind!=='回复')kind='思路'
    const node={uid,id:r.id,start,quote,kind,parent:parent?.uid,version,root:parent?.root||uid,label:fix?.quote===quote&&fix.label||quote,depth:parent?parent.depth+1:0}
+   if(pendingTopic&&!fix)node.pendingTopic=pendingTopic
    nodes.push(node);seen.set(uid,node)
    if(option&&!option.tip)node.topicSource=option.source.uid
    if(fromModel&&option)node.modelTopic=option.aliases[0]
