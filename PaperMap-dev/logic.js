@@ -170,9 +170,10 @@ export function restoreMap(old,d,edits){
  const titles=Object.fromEntries(Object.entries(d.titles||{}).filter(([,v])=>typeof v?.quote==='string'&&typeof v.label==='string'))
  const picks=Object.fromEntries(Object.entries(d.continueAfter||{}).filter(([,v])=>typeof v?.uid==='string'&&typeof v.quote==='string'))
  const removedAnswers=Object.fromEntries(Object.entries(d.removedAnswers||{}).filter(([,v])=>v===true))
- const branchParents=Object.fromEntries(Object.entries(d.branchParents||{}).filter(([,v])=>typeof v==='string'))
+ const branchParents=Object.fromEntries(Object.entries(d.branchParents||{}).filter(([,v])=>v===null||typeof v==='string'))
+ const lineMoves=Object.fromEntries(Object.entries(d.lineMoves||{}).filter(([,v])=>v===null||typeof v==='string'))
  const branchState={}
  for(const key of ['mainBranch','currentBranch'])if(typeof d[key]==='string')branchState[key]=d[key]
  if(Array.isArray(d.branchRoots))branchState.branchRoots=d.branchRoots.filter(k=>typeof k==='string')
- return {...branchState,...merge({...old,history,rows:d.rows},old.rows),removedAnswers:{...removedAnswers,...old.removedAnswers},branchParents:{...branchParents,...old.branchParents},mapFold:old.mapFold??(Array.isArray(d.mapFold)?d.mapFold.filter(v=>typeof v==='string'):[]),titles:{...titles,...old.titles},continueAfter:{...picks,...old.continueAfter},edits:{...edits,...old.edits}}
+ return {...branchState,...merge({...old,history,rows:d.rows},old.rows),lineMoves:{...lineMoves,...old.lineMoves},removedAnswers:{...removedAnswers,...old.removedAnswers},branchParents:{...branchParents,...old.branchParents},mapFold:old.mapFold??(Array.isArray(d.mapFold)?d.mapFold.filter(v=>typeof v==='string'):[]),titles:{...titles,...old.titles},continueAfter:{...picks,...old.continueAfter},edits:{...edits,...old.edits}}
 }

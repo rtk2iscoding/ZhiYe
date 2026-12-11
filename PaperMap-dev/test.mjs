@@ -39,7 +39,7 @@ try{
  await click('大纲')
  await chat.evaluate(()=>document.querySelector('main').firstElementChild.remove())
  await expect('3 / 4 条消息')
- await p.locator('.outline-turn div > button:first-child').first().click();await p.getByText('未找到原文，查找已结束',{exact:true}).waitFor({timeout:12000})
+ await p.locator('.outline-turn .turn-jump').first().click();await p.getByText('未找到原文，查找已结束',{exact:true}).waitFor({timeout:12000})
  assert.equal(await p.locator('.cached,.full').count(),0)
  await chat.evaluate(()=>document.querySelector('main').insertAdjacentHTML('beforeend','<div data-message-id="D" data-message-author-role="user">回到第一个方向。</div>'))
  await expect('4 / 5 条消息')
@@ -68,7 +68,7 @@ try{
    }
   })
  })
- await p.locator('.outline-turn div > button:first-child').filter({hasText:'另外，研究变量0。'}).click()
+ await p.locator('.outline-turn .turn-jump').filter({hasText:'另外，研究变量0。'}).click()
  await chat.waitForFunction(()=>getSelection().toString()==='另外，研究变量0。',null,{timeout:12000})
  assert.equal(await p.locator('.cached,.full').count(),0)
  assert.equal(await chat.evaluate(()=>CSS.highlights.has('papermap')),true)
@@ -78,7 +78,7 @@ try{
  assert.ok(positions.some((v,i)=>i>0&&v>0&&v<positions[i-1]))
  await p.getByText('停止查找',{exact:true}).waitFor({state:'hidden'})
  // Start both searches at the same middle node. Keep slot heights while unmounting the targets.
- const middle=()=>p.locator('.outline-turn div > button:first-child').filter({hasText:'另外，研究变量170。'}).click()
+ const middle=()=>p.locator('.outline-turn .turn-jump').filter({hasText:'另外，研究变量170。'}).click()
  for(const [target,sign] of [[163,-1],[177,1]]){
   await middle()
   await chat.waitForFunction(()=>getSelection().toString()==='另外，研究变量170。')
@@ -98,7 +98,7 @@ try{
    return start
   },{target,sign})
   const quote='另外，研究变量'+target+'。'
-  await p.locator('.outline-turn div > button:first-child').filter({hasText:quote}).click()
+  await p.locator('.outline-turn .turn-jump').filter({hasText:quote}).click()
   await chat.waitForFunction(quote=>getSelection().toString()===quote,quote,{timeout:12000})
   const state=await chat.evaluate(()=>{
    const rect=getSelection().getRangeAt(0).getBoundingClientRect(),box=document.querySelector('main')
@@ -119,7 +119,7 @@ try{
    await chat.goto('https://chatgpt.com/share/6b1bf82e-51a4-83ec-9302-7d3997fc619d',{waitUntil:'domcontentloaded',timeout:25000})
    await chat.getByText('下载 PaperMap-Chrome-v0.1.zip',{exact:true}).waitFor({timeout:20000})
    await p.getByText('8 / 8 条消息',{exact:true}).waitFor({timeout:9000})
-   await p.locator('.outline-turn div > button:first-child').first().locator('.turn-jump').first().click();await expect('已选中原句')
+   await p.locator('.outline-turn .turn-jump').first().locator('.turn-jump').first().click();await expect('已选中原句')
    console.log('LIVE PASS',await chat.evaluate(()=>getSelection().toString().slice(0,30)))
   }catch(err){console.log('LIVE unavailable',err.message.slice(0,160),await chat.title(),(await p.locator('body').innerText()).slice(0,140))}
  }

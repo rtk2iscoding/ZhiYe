@@ -1,49 +1,64 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {ReactFlow,Background,Controls,Handle,Position} from '@xyflow/react'
 import {validMove} from './turns'
-function Card({data}){
- const {card,jump,rename,remove,move,toggle,collapsed,count,editable,cards}=data
- const hovered=useRef(null)
- function clearTarget(){
-  hovered.current?.classList.remove('drop-target')
-  hovered.current=null
+function Grip({data,node}){
+ const {card,editable,cards,move,report}=data
+ const drag=useRef(null)
+ function clear(){
+  drag.current?.hover?.classList.remove('drop-target')
+  drag.current=null
  }
- function findTarget(event){
-  const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-turn]')
-  return target&&validMove(cards,card.id,target.dataset.turn)?target:null
+ function targetAt(e){
+  const el=document.elementFromPoint(e.clientX,e.clientY)
+  return {card:el?.closest('[data-turn]'),blank:el?.matches('.react-flow__pane,.map,main.turn-outline')}
  }
- function startDrag(event){
-  if(!editable||event.button!==0)return
-  event.stopPropagation()
-  event.currentTarget.setPointerCapture(event.pointerId)
+ function start(e){
+  if(e.button!==0)return
+  e.stopPropagation()
+  if(!editable){report('当前会话暂时无法保存移动');return}
+  try{
+   e.currentTarget.setPointerCapture(e.pointerId)
+   drag.current={x:e.clientX,y:e.clientY}
+  }catch{report('无法开始拖拽，请重新按住抓手')}
  }
- function moveDrag(event){
-  if(!event.currentTarget.hasPointerCapture(event.pointerId))return
-  clearTarget()
-  hovered.current=findTarget(event)
-  hovered.current?.classList.add('drop-target')
+ function hover(e){
+  if(!drag.current)return
+  const {card:hit}=targetAt(e)
+  drag.current.hover?.classList.remove('drop-target')
+  if(hit&&validMove(cards,card.id,hit.dataset.turn)){
+   hit.classList.add('drop-target');drag.current.hover=hit
+  }
  }
- function finishDrag(event){
-  if(!event.currentTarget.hasPointerCapture(event.pointerId))return
-  const target=findTarget(event)
-  clearTarget()
-  event.currentTarget.releasePointerCapture(event.pointerId)
-  if(target)move(card.id,target.dataset.turn)
+ function finish(e){
+  const state=drag.current
+  if(!state)return
+  const {card:hit,blank}=targetAt(e)
+  clear()
+  if(Math.hypot(e.clientX-state.x,e.clientY-state.y)<4)return
+  if(!hit&&!blank){report('请拖到目标卡片或图内空白处');return}
+  const to=hit?.dataset.turn??null
+  if(to!==null&&!validMove(cards,card.id,to)){report('不能拖到自身或自己的子分支');return}
+  move(card.id,to,node?.uid)
  }
- return <div className="turn-card" data-turn={card.id}>
- <Handle type="target" position={Position.Top}/>
- <div className="turn-tools"><span className="nodrag nopan grip" aria-label="拖到目标分支"
- title="拖到另一个问答节点以更改归属" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onLostPointerCapture={clearTarget}>⠿</span>
+ return <span className={'nodrag nopan grip'+(node?' line-grip':'')} aria-label={node?'移动此条原文':'移动整张卡片'}
+  title={node?'拖动此条原文':'拖动整张卡片，放到空白处设为主分支'} onPointerDown={start} onPointerMove={hover} onPointerUp={finish}
+  onPointerCancel={()=>{clear();report('拖拽已取消，可重新移动')}} onLostPointerCapture={clear}>⠿</span>
+}
+function Card({data,outline=false}){
+ const {card,jump,rename,remove,toggle,collapsed,count,editable}=data
+ return <div className={'turn-card'+(outline?' outline-turn':'')} data-turn={card.id}>
+ {!outline&&<Handle type="target" position={Position.Top}/>}
+ <div className="turn-tools"><Grip data={data}/>
  {count>0&&<button className="nodrag" aria-expanded={!collapsed} onClick={toggle}>{collapsed?'展开':'收起'} · {count}</button>}</div>
  {[...card.questions,...card.answers].map(n=><div className="turn-line" key={n.uid}>
- <button className="nodrag turn-jump" title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
+ <Grip data={data} node={n}/><button className="nodrag turn-jump" title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
  <button className="nodrag" disabled={!editable} title="编辑节点" onClick={()=>rename(n)}>⋯</button>
  {card.answers.includes(n)&&<button className="nodrag" disabled={!editable} title="删除此回答" onClick={()=>remove(n)}>×</button>}
  </div>)}
- <Handle type="source" position={Position.Bottom}/></div>
+ {!outline&&<Handle type="source" position={Position.Bottom}/>}</div>
 }
 const types={turn:Card}
-export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move,editable,active,focus,query,outline}){
+export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move,report,editable,active,focus,query,outline}){
  const [canvas,init]=useState(null)
  const mapElement=useRef(null)
  const {cards,owner}=tree,children=new Map(),vertices=[],edges=[]
@@ -65,7 +80,7 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
   const kids=children.get(card.id)||[]
   const collapsed=!term&&fold.includes(card.id)
   const shown=collapsed?[]:kids.filter(c=>!term||included.has(c.id))
-  const v={id:card.id,type:'turn',position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
+  const v={id:card.id,type:'turn',position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
   vertices.push(v);depths.push(depth)
   heights[depth]=Math.max(heights[depth]||0,66+50*(card.questions.length+card.answers.length))
   const xs=shown.map(child=>place(child,depth+1))
@@ -88,10 +103,6 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
 
  },[canvas,focus,query,vertices.length===0])
  if(!vertices.length)return <main><article>{term?'没有匹配的问答':'等待聊天消息…'}</article></main>
- if(outline)return <main>{vertices.map((v,i)=><div key={v.id} style={{marginLeft:Math.min(depths[i],5)*10}}><CardPlain data={v.data}/></div>)}</main>
+ if(outline)return <main className="turn-outline">{vertices.map((v,i)=><div key={v.id} style={{marginLeft:Math.min(depths[i],5)*10}}><Card data={v.data} outline/></div>)}</main>
  return <div ref={mapElement} className="map"><ReactFlow onInit={init} nodes={vertices} edges={edges} nodeTypes={types} nodesConnectable={false} nodesDraggable={false} defaultViewport={{x:12,y:16,zoom:.82}} minZoom={.08}><Background/><Controls showInteractive={false}/></ReactFlow></div>
-}
-function CardPlain({data}){
- const {card,jump,rename,remove,editable}=data
- return <article className="outline-turn">{data.count>0&&<button onClick={data.toggle}>{data.collapsed?'展开':'收起'}</button>}{[...card.questions,...card.answers].map(n=><div key={n.uid}><button onClick={()=>jump(n)}>{card.questions.includes(n)?'问':'答'} · {n.label}{n.pendingTopic&&<small> · 待确认</small>}</button><button disabled={!editable} onClick={()=>rename(n)}>⋯</button>{card.answers.includes(n)&&<button disabled={!editable} onClick={()=>remove(n)}>×</button>}</div>)}</article>
 }

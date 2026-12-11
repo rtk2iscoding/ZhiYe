@@ -153,11 +153,18 @@ function App(){
  function toggleCard(id){
   save(d=>{const prev=d.mapFold||[];return {...d,mapFold:prev.includes(id)?prev.filter(k=>k!==id):[...prev,id]}})
  }
- function moveCard(from,to){
+ function moveCard(from,to,uid){
   save(d=>{
    const {cards}=turnTree(route(d).nodes,d)
-   if(!validMove(cards,from,to))throw Error('不能把节点拖入自己的子分支')
-   return {...d,branchParents:{...d.branchParents,[from]:to},mapFold:(d.mapFold||[]).filter(id=>id!==to)}
+   if(!cards.has(from)||to!==null&&!validMove(cards,from,to))throw Error('不能把节点拖入自己的子分支')
+   const change=uid?{lineMoves:{...d.lineMoves,[uid]:to}}:{branchParents:{...d.branchParents,[from]:to}}
+   const next={...d,...change,mapFold:(d.mapFold||[]).filter(id=>id!==to)}
+   if(to===null){
+    const root=uid||from
+    const node=uid?byId.get(uid):[...cards.get(from).questions,...cards.get(from).answers].at(-1)
+    Object.assign(next,{mainBranch:root,currentBranch:root,continueAfter:{...d.continueAfter,[d.rows.at(-1).id]:{uid:node.uid,quote:node.quote}}})
+   }
+   return next
   })
  }
  function removeAnswer(n){
@@ -187,7 +194,7 @@ function App(){
  {selected&&byId.has(selected)&&selected!==active.uid&&<button disabled={!durable||stop||waiting} onClick={()=>follow(byId.get(selected))}>从此处继续</button>}
  </div></div>}
  <p role="status">{notice}</p>
- {tab!=='思路图'?<Archive key={tab} doc={doc} query={query} history={tab==='历史版本'} locate={jump} loaded={loaded} waiting={waiting||stop}/>:<TurnMap tree={tree} branch={branches.current} fold={mapFold} toggle={toggleCard} jump={jump} rename={choose} remove={removeAnswer} move={moveCard} editable={durable&&!stop&&!waiting} active={active} focus={focus} query={query} outline={!mode}/>}
+ {tab!=='思路图'?<Archive key={tab} doc={doc} query={query} history={tab==='历史版本'} locate={jump} loaded={loaded} waiting={waiting||stop}/>:<TurnMap tree={tree} branch={branches.current} fold={mapFold} toggle={toggleCard} jump={jump} rename={choose} remove={removeAnswer} move={moveCard} report={say} editable={durable&&!stop&&!waiting} active={active} focus={focus} query={query} outline={!mode}/>}
  {edit&&<Editor key={edit.uid} n={edit} nodes={nodes} follow={follow} close={()=>choose(null)} save={(fix,changed)=>save(d=>({...d,titles:{...d.titles,[edit.uid]:{label:fix.label,quote:edit.quote}},edits:changed?{...d.edits,[edit.uid]:fix}:d.edits}))}/>}
  </>
 }
