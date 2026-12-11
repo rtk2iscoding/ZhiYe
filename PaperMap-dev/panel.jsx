@@ -1,7 +1,7 @@
 import React,{useState,useMemo,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import TurnMap from './TurnMap'
-import {turnTree,validMove} from './turns'
+import {turnTree,validMove,branchState} from './turns'
 import '@xyflow/react/dist/style.css'
 import './theme.css'
 import {Archive} from './Archive'
@@ -122,6 +122,29 @@ function App(){
   }catch(e){say('导入失败 · '+e.message)}
  }
  const tree=useMemo(()=>turnTree(nodes,doc),[nodes,doc])
+ const branches=branchState(tree,doc,active)
+ function switchBranch(id,promote=false){
+  const card=tree.cards.get(id)
+  const tip=branches.tips.get(id)||[...card.questions,...card.answers].at(-1)
+  const boundary=doc.rows.at(-1).id
+  save(d=>{
+   if(d.rows.at(-1)?.id!==boundary)throw Error('对话已更新，请重新选择')
+   const undoBranch={boundary,prior:d.continueAfter?.[boundary],mainBranch:d.mainBranch,currentBranch:d.currentBranch,branchRoots:d.branchRoots}
+   return {...d,undoBranch,mainBranch:promote?id:branches.main,currentBranch:id,branchRoots:[...new Set([...branches.roots,id])],
+    continueAfter:{...d.continueAfter,[boundary]:{uid:tip.uid,quote:tip.quote}}}
+  })
+  search('');center(x=>x+1)
+ }
+ function undoSwitch(){
+  save(d=>{
+   const undo=d.undoBranch
+   if(!undo||undo.boundary!==d.rows.at(-1)?.id)throw Error('已有新消息，无法撤销这次切换')
+   const picks={...d.continueAfter}
+   if(undo.prior)picks[undo.boundary]=undo.prior
+   else delete picks[undo.boundary]
+   return {...d,mainBranch:undo.mainBranch,currentBranch:undo.currentBranch,branchRoots:undo.branchRoots,continueAfter:picks,undoBranch:null}
+  })
+ }
  const byId=new Map(nodes.filter(n=>!doc.removedAnswers?.[n.id]).map(n=>[n.uid,n]))
  const visibleActive=byId.get(active?.uid)||nodes.findLast(n=>byId.has(n.uid))
  const parents=new Set([...tree.cards.values()].map(c=>c.parent).filter(Boolean))
@@ -153,13 +176,18 @@ function App(){
  {tab==='思路图'&&visibleActive&&<div className="branchbar">
  <div >下一条接在 <strong>{active.version?'V'+active.version+' · ':''}{short(visibleActive.label,24)}</strong></div>
  <div className="switches">
+ <label>当前分支 <select aria-label="当前分支" disabled={!durable||stop||waiting} value={branches.current||''} onChange={e=>switchBranch(e.target.value)}>
+ {branches.roots.map(id=><option key={id} value={id}>{id===branches.main?'主':'次'} · {short((tree.cards.get(id).questions[0]||tree.cards.get(id).answers[0]).label,18)}</option>)}</select></label>
+ {selected&&byId.has(selected)&&<button disabled={!durable||stop||waiting} onClick={()=>switchBranch(tree.owner.get(selected),true)}>设为主分支</button>}
+ {branches.current!==branches.main&&<button disabled={!durable||stop||waiting} onClick={()=>switchBranch(branches.current,true)}>提升当前分支</button>}
+ {doc.undoBranch?.boundary===doc.rows.at(-1)?.id&&<button disabled={!durable||stop||waiting} onClick={undoSwitch}>撤销切换</button>}
  {[...tips].map(([v,n])=><button key={v} title="切换分支" disabled={!durable||stop||waiting} aria-pressed={active.version===v} onClick={()=>follow(n)}>V{v}</button>)}
  {mode&&durable&&selected&&byId.has(selected)&&<button onClick={()=>choose(byId.get(selected))}>重命名</button>}
  {mode&&<button onClick={()=>center(x=>x+1)}>定位末端</button>}
  {selected&&byId.has(selected)&&selected!==active.uid&&<button disabled={!durable||stop||waiting} onClick={()=>follow(byId.get(selected))}>从此处继续</button>}
  </div></div>}
  <p role="status">{notice}</p>
- {tab!=='思路图'?<Archive key={tab} doc={doc} query={query} history={tab==='历史版本'} locate={jump} loaded={loaded} waiting={waiting||stop}/>:<TurnMap tree={tree} fold={mapFold} toggle={toggleCard} jump={jump} rename={choose} remove={removeAnswer} move={moveCard} editable={durable&&!stop&&!waiting} active={active} focus={focus} query={query} outline={!mode}/>}
+ {tab!=='思路图'?<Archive key={tab} doc={doc} query={query} history={tab==='历史版本'} locate={jump} loaded={loaded} waiting={waiting||stop}/>:<TurnMap tree={tree} branch={branches.current} fold={mapFold} toggle={toggleCard} jump={jump} rename={choose} remove={removeAnswer} move={moveCard} editable={durable&&!stop&&!waiting} active={active} focus={focus} query={query} outline={!mode}/>}
  {edit&&<Editor key={edit.uid} n={edit} nodes={nodes} follow={follow} close={()=>choose(null)} save={(fix,changed)=>save(d=>({...d,titles:{...d.titles,[edit.uid]:{label:fix.label,quote:edit.quote}},edits:changed?{...d.edits,[edit.uid]:fix}:d.edits}))}/>}
  </>
 }

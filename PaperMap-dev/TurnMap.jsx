@@ -43,7 +43,7 @@ function Card({data}){
  <Handle type="source" position={Position.Bottom}/></div>
 }
 const types={turn:Card}
-export default function TurnMap({tree,fold,toggle,jump,rename,remove,move,editable,active,focus,query,outline}){
+export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move,editable,active,focus,query,outline}){
  const [canvas,init]=useState(null)
  const mapElement=useRef(null)
  const {cards,owner}=tree,children=new Map(),vertices=[],edges=[]
@@ -65,7 +65,7 @@ export default function TurnMap({tree,fold,toggle,jump,rename,remove,move,editab
   const kids=children.get(card.id)||[]
   const collapsed=!term&&fold.includes(card.id)
   const shown=collapsed?[]:kids.filter(c=>!term||included.has(c.id))
-  const v={id:card.id,type:'turn',position:{x:0,y:0},className:matches.has(card.id)?'match':'',data:{card,cards,jump,rename,remove,move,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
+  const v={id:card.id,type:'turn',position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
   vertices.push(v);depths.push(depth)
   heights[depth]=Math.max(heights[depth]||0,66+50*(card.questions.length+card.answers.length))
   const xs=shown.map(child=>place(child,depth+1))

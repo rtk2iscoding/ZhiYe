@@ -29,3 +29,19 @@ export function validMove(cards,from,to){
  for(let id=to;id!=null;id=cards.get(id)?.parent)if(id===from)return false
  return true
 }
+
+export function branchState(tree,doc,active){
+ const {cards,owner}=tree
+ const roots=new Set([...cards.values()].filter(c=>!c.parent||c.questions.some(n=>n.topicSource)).map(c=>c.id))
+ for(const id of [doc.mainBranch,doc.currentBranch,...(doc.branchRoots||[])])if(cards.has(id))roots.add(id)
+ const main=cards.has(doc.mainBranch)?doc.mainBranch:[...roots][0]
+ const tips=new Map(),membership=new Map()
+ for(const card of cards.values()){
+  let root=card
+  while(root.parent&&!roots.has(root.id))root=cards.get(root.parent)
+  membership.set(card.id,root.id)
+  const tip=[...card.questions,...card.answers].at(-1)
+  if(tip)tips.set(root.id,tip)
+ }
+ return {roots:[...roots],main,current:membership.get(owner.get(active?.uid))||main,tips}
+}

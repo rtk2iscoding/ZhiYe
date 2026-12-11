@@ -7,6 +7,11 @@ try{
  const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:8000})
  const base='chrome-extension://'+new URL(sw.url()).host
  const chat=ctx.pages()[0],p=await ctx.newPage()
+ await p.addInitScript(()=>{
+  // A real side panel keeps the conversation tab active throughout interaction.
+  const query=chrome.tabs.query.bind(chrome.tabs)
+  chrome.tabs.query=async filter=>filter.active?query({currentWindow:true,url:'https://chatgpt.com/*'}):query(filter)
+ })
  const messages=['先做第一版。','第一版草稿。','修改标题。','新标题。','另外，补充研究方法。','增加访谈。','切换到第二版。','第二版草稿。','优化结尾。','突出研究意义。','回到第一版。','接着完善访谈问题。']
  const html=messages.map((s,i)=>'<div data-message-id="m'+i+'" data-message-author-role="'+(i%2?'assistant':'user')+'">'+s+'</div>').join('')
  await ctx.route('https://chatgpt.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>两版论文提纲</title><main>'+html+'</main>'}))
@@ -42,5 +47,18 @@ try{
  await click('保存')
  await click('V3')
  await bar('V3 · 增加案例分析')
+ const branch=p.getByRole('combobox',{name:'当前分支'})
+ await branch.selectOption('m6')
+ await bar('V2')
+ await click('提升当前分支')
+ await p.waitForFunction(()=>document.querySelector('[aria-label="当前分支"] option:checked')?.textContent.startsWith('主'))
+ await click('撤销切换')
+ await p.waitForFunction(()=>document.querySelector('[aria-label="当前分支"] option:checked')?.textContent.startsWith('次'))
+ await click('提升当前分支')
+ await p.reload();await p.bringToFront();await bar('V2')
+ assert.equal(await branch.inputValue(),'m6')
+ await p.locator('.current-branch[data-id="m6"]').waitFor()
+ await add('m15','请补充证据。');await bar('请补充证据')
+ await edge('m15','m14')
  console.log('PASS Chrome version chain, V2 button + reload, 11 edges, manual fork, switch back')
 }finally{await ctx.close()}

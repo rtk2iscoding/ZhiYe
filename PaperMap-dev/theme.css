@@ -26,3 +26,5 @@ section[data-current=true]{border-left:3px solid #178364;background:#edf6eb}
 .turn-line{height:46px}.turn-jump{flex:1;text-align:left;background:transparent;line-height:1.4;padding:0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .turn-jump i{color:#296a59}.drop-target,.react-flow__node.match{background:#e6f1df}
 .outline-turn{margin:6px 0;padding:8px}.outline-turn button{margin:2px;font-size:12px}
+
+.react-flow__node.current-branch{outline:2px solid #17614d}.switches select{max-width:190px}
