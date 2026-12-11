@@ -1,0 +1,37 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import path from 'node:path'
+const extension=path.resolve('../PaperMap')
+const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,args:['--disable-extensions-except='+extension,'--load-extension='+extension]})
+try{
+ const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker')
+ const chat=ctx.pages()[0],panel=await ctx.newPage()
+ const opening='可以从以下方面分析。'
+ const answers=['短句通过缩短节奏制造紧张感。','省略号通过停顿表现人物的犹豫。']
+ const rows=['怎么处理紧张场面？',opening+answers[0],'怎样表现犹豫？',opening+answers[1]]
+ const html=rows.map((s,i)=>'<p data-message-id="m'+i+'" data-message-author-role="'+(i%2?'assistant':'user')+'">'+s+'</p>').join('')
+ await ctx.route('https://chatgpt.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main>'+html+'</main>'}))
+ await chat.goto('https://chatgpt.com/c/title-test')
+ await panel.goto(new URL('panel.html',worker.url()).href);await chat.bringToFront()
+ const replies=panel.locator('section .quote').filter({hasText:'回复'})
+ await replies.nth(1).waitFor()
+ const labels=await replies.allTextContents()
+ for(const [i,a] of answers.entries())assert.ok(labels[i].includes(a))
+ const target=panel.locator('section').filter({hasText:answers[1]})
+ await target.getByTitle('校正分支').click()
+ await panel.getByLabel('节点标题').fill('用标点翻译犹豫语气')
+ await panel.getByText('保存',{exact:true}).click()
+ await panel.getByText('用标点翻译犹豫语气',{exact:false}).first().waitFor()
+ await panel.reload();await chat.bringToFront()
+ await panel.locator('section').nth(3).waitFor()
+ await panel.getByPlaceholder('搜索原句或标题').fill('翻译犹豫')
+ assert.equal(await panel.locator('section .quote').count(),1)
+ await panel.locator('section .quote').click()
+ await chat.waitForFunction(()=>getSelection().anchorNode?.parentElement.closest('[data-message-id]')?.dataset.messageId==='m3')
+ const location=await chat.evaluate(()=>{
+  const range=[...CSS.highlights.get('papermap')][0]
+  return [range.toString(),range.startContainer.parentElement.closest('[data-message-id]').dataset.messageId,range.startOffset]
+ })
+ assert.deepEqual(location,[opening,'m3',0])
+ console.log('PASS',labels,'renamed and found after reload; exact original highlight',location)
+}finally{await ctx.close()}

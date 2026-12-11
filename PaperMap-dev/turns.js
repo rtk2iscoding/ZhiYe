@@ -1,0 +1,31 @@
+// A visible card owns a user message and the assistant messages that follow it.
+export function turnTree(nodes,doc){
+ const roles=new Map(doc.rows.map(r=>[r.id,r.role]))
+ const cards=new Map(),owner=new Map()
+ let lastQuestion
+ for(const n of nodes){
+  const user=roles.get(n.id)==='user'
+  const id=user?n.id:lastQuestion||n.id
+  if(user)lastQuestion=id
+  if(!cards.has(id))cards.set(id,{id,parent:owner.get(n.parent),questions:[],answers:[]})
+  const card=cards.get(id)
+  owner.set(n.uid,id)
+  if(user)card.questions.push(n)
+  else if(!doc.removedAnswers?.[n.id])card.answers.push(n)
+ }
+ for(const card of cards.values()){
+  if(!card.questions.length&&!card.answers.length){
+   for(const child of cards.values())if(child.parent===card.id)child.parent=card.parent
+   cards.delete(card.id)
+  }
+ }
+ for(const [from,to] of Object.entries(doc.branchParents||{})){
+  if(validMove(cards,from,to))cards.get(from).parent=to
+ }
+ return {cards,owner}
+}
+export function validMove(cards,from,to){
+ if(!cards.has(from)||!cards.has(to))return false
+ for(let id=to;id!=null;id=cards.get(id)?.parent)if(id===from)return false
+ return true
+}

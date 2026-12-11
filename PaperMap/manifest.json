@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "version": "0.8.0",
+  "minimum_chrome_version": "116",
+  "name": "枝页 · 论文思路图",
+  "description": "在侧栏整理 ChatGPT 思路，回到原句。本地保存，可校正和备份。",
+  "permissions": [
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "打开枝页"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "reader.js"
+      ],
+      "run_at": "document_idle",
+      "css": [
+        "mark.css"
+      ]
+    }
+  ]
+}
