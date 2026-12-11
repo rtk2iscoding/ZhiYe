@@ -54,3 +54,11 @@ assert.equal(aliases[0].options.length,1)
 const cold=new LocalTopicClassifier()
 cold.learn(aliases[0].options[0],'语流中断体现紧张')
 assert.equal(cold.predict('语流中断',tree[0]).weak,true)
+const nestedRows=['字幕怎么研究？','1. 语言形式\n2. 人物情绪','先谈语言形式。','1. 停顿时长\n2. 句尾音调','先谈停顿时长。','停顿记录用毫秒。','怎么做稳健性检查？','重新设定阈值。','回到人物情绪。','标注情绪极性。','比较人物情绪与停顿时长。','保留对照组。','先不要切到停顿时长。','继续记录。','另外语言形式和人物情绪都要展开。','分别说明。','回到停顿时长。','停顿时长按秒记录。人物情绪按极性编码。'].map((text,i)=>({id:'s'+i,text,role:i%2?'assistant':'user'}))
+const nested=route({rows:nestedRows,edits:{}}).nodes
+const segment=(i,k=0)=>nested.filter(n=>n.id==='s'+i)[k]
+for(const [child,parent] of [[2,0],[4,2],[6,5],[8,0],[10,9],[12,11],[14,13],[16,7]])assert.equal(segment(child).parent,segment(parent).uid)
+assert.ok(segment(14).pendingTopic)
+assert.equal(segment(17).parent,segment(16).uid)
+assert.equal(segment(17,1).parent,segment(15).uid)
+assert.equal(nestedRows[17].text.slice(segment(17,1).start),segment(17,1).quote)

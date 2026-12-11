@@ -42,7 +42,7 @@ export function matchOption(groups,quote,version,root){
   const g=groups[i]
   if(g.owner.version!==version||g.owner.root!==root)continue
   const hits=g.options.filter(o=>o.aliases.some(name=>mentions(text,name)))
-  if(hits.length>1)return
+  if(hits.length>1)return {ambiguous:true,choices:hits.map(o=>o.aliases[0])}
   if(hits.length)return hits[0]
   const ordinal=text.match(/第([一二三四五六七八九]|\d+)(?:个|条|种)?(?:方向|选项|话题|角度|方面)/)
   if(ordinal)return g.options[(Number(ordinal[1])||'一二三四五六七八九'.indexOf(ordinal[1])+1)-1]

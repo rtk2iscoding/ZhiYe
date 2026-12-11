@@ -39,5 +39,15 @@ try{
   const label=await element.getAttribute('aria-label')
   assert.ok(label?.includes(key(expected[i]))&&label.includes(key(i)),label)
  }
+ const nested=['研究方向？','1. 语言形式\n2. 人物情绪','先谈语言形式。','1. 停顿时长\n2. 句尾音调','先谈停顿时长。','停顿记录用毫秒。','回到人物情绪。','标注情绪极性。','继续。','人物情绪重看极性。停顿时长改按秒记录。']
+ await chat.goto('https://chatgpt.com/c/topic-nested')
+ await chat.evaluate(texts=>{for(const [i,t] of texts.entries()){
+  const e=document.createElement('p');e.dataset.messageId='s'+i;e.dataset.messageAuthorRole=i%2?'assistant':'user';e.textContent=t;document.querySelector('main').append(e)
+ }},nested)
+ for(const [c,a] of [['s2','s0'],['s4','s2'],['s6','s0'],['s8','s6']]){
+  await panel.waitForFunction(([c,a])=>document.querySelector('.react-flow__edge[data-id="e'+c+'"]')?.getAttribute('aria-label')?.includes('from '+a+' to '+c),[c,a])
+ }
+ await panel.locator('[data-turn="s4"]').getByTitle('停顿时长改按秒记录。',{exact:true}).click()
+ await chat.waitForFunction(()=>getSelection().toString()==='停顿时长改按秒记录。')
  console.log('PASS Chrome rendered all 6 expected card edges after incremental capture and reload: B and C share A; B resumes at m7')
 }finally{await ctx.close()}

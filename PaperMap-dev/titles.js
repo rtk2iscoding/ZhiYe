@@ -45,7 +45,7 @@ export function assignTitles(nodes,doc){
  const repliesTo=new Map(nodes.filter(n=>summaries.has(n.id)).map(n=>[n.parent,summaries.get(n.id)]))
  for(const n of nodes){
   const core=n.quote.replace(/^(?:请帮我看看|麻烦你帮我|能不能帮我|我想请问)[，,：:\s]*/,'')
-  let title=summaries.get(n.id)||compact(core||n.quote)
+  let title=n.splitAnswer?compact(n.quote):summaries.get(n.id)||compact(core||n.quote)
   const answer=repliesTo.get(n.uid)
   if(answer&&!summaries.has(n.id)&&/^(?:继续|具体呢|怎么做|举个例子|展开|为什么|可以吗|然后呢)[？?。！!]*$/.test(n.quote)){
    title=compact(n.quote+' '+answer)

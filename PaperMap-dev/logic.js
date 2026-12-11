@@ -46,13 +46,26 @@ export function route(doc){
   const before=active
   let first
   const re=/[^\n。！？!?]+[。！？!?]?/g
-  for(const m of r.text.matchAll(re)){
+  const parts=[...r.text.matchAll(re)]
+  const mentions=r.role==='assistant'&&before?parts.map(m=>matchOption(groups,m[0],before.version,before.root)):[]
+  // Repeated checklist items and option lists introduce choices; treat prose discussing
+  // two previously offered topics as separate passages.
+  const passages=mentions.filter((o,i)=>o?.source&&!/^\s*(?:[-*•#]|\d+[.)、])/.test(parts[i][0]))
+  const splitAnswer=new Set(passages).size>1
+  for(const [partIndex,m] of parts.entries()){
    const quote=m[0].trim()
    if(!quote||r.role==='assistant'&&/^(?:Worked for|Thought for|用时|已思考)\s*[0-9分秒小时ms. ]+$/i.test(quote))continue
    const start=m.index+m[0].indexOf(quote),uid=JSON.stringify([r.id,start])
    let option,fromModel=false,pendingTopic
    let parent=active,kind='追问',version=active?.version||''
-   if(r.role==='assistant')kind='回复'
+   if(r.role==='assistant'){
+    kind='回复'
+    if(splitAnswer){
+     const hit=mentions[partIndex]
+     if(hit?.source){option=hit;parent=hit.tip||hit.source}
+     else if(hit?.ambiguous)pendingTopic=hit.choices.join(' / ')
+    }
+   }
    else{
     const target=command(quote,version)
     const neg=/不想|不要|不能|不打算|不应|不放弃|别放弃|并非|如果|假如|是否|要不要|怎么办|[?？]|don't|do not/i.test(quote)
@@ -67,15 +80,20 @@ export function route(doc){
      version=target;parent=tips.get(target);manual=false
      kind=parent?'切换':'思路'
     }else{
-     if(!anchorChosen&&active)option=matchOption(groups,quote,version,active.root)
-     if(!option&&active&&!anchorChosen&&!/比较|对比|区别|另开|另一个|换个角度|搁置|放弃/.test(quote)){
+     const hold=/比较|对比|区别|对照(?!组)|不要|不想|暂不|先不|不用|别切|如果|假如|whether|compare|instead of|do not|don't/i.test(quote)
+     if(!anchorChosen&&active&&!hold){
+      const hit=matchOption(groups,quote,version,active.root)
+      if(hit?.ambiguous)pendingTopic=hit.choices.join(' / ')
+      else option=hit
+     }
+     if(!hold&&!pendingTopic&&!option&&active&&!anchorChosen&&!/比较|对比|区别|另开|另一个|换个角度|搁置|放弃/.test(quote)){
       const prediction=model.predict(quote,active)
       if(prediction?.weak)pendingTopic=prediction.topic.aliases[0]
       else option=prediction?.topic
       fromModel=!!option
      }
      if(option)parent=option.tip||option.source
-     else if(!version&&!manual&&!membership.has(active?.uid)){
+     else if(!pendingTopic&&!hold&&!version&&!manual&&!membership.has(active?.uid)){
       const ord=quote.match(/第([一二三四五六七八九十]|\d+)(?:个|条|种)?(?:方向|方案|思路|分支|点)/)
       const ref=ord&&roots[(Number(ord[1])||'一二三四五六七八九十'.indexOf(ord[1])+1)-1]
       if(ref)parent=ref
@@ -96,6 +114,7 @@ export function route(doc){
    anchorChosen=false
    if(!parent&&kind!=='回复')kind='思路'
    const node={uid,id:r.id,start,quote,kind,parent:parent?.uid,version,root:parent?.root||uid,label:fix?.quote===quote&&fix.label||quote,depth:parent?parent.depth+1:0}
+   if(splitAnswer)node.splitAnswer=true
    if(pendingTopic&&!fix)node.pendingTopic=pendingTopic
    nodes.push(node);seen.set(uid,node)
    if(option&&!option.tip)node.topicSource=option.source.uid
@@ -112,12 +131,12 @@ export function route(doc){
    if(parent&&(kind==='搁置'||kind==='恢复'))seen.get(parent.root).parked=kind==='搁置'
    active=node
    if(version)tips.set(version,node)
-   if(r.role==='assistant')break
+   if(r.role==='assistant'&&!splitAnswer)break
   }
   if(first){
    const owner=r.role==='assistant'&&before&&first.parent===before.uid?before:first
-   model.learn(membership.get(first.uid),r.text)
-   addOptions(groups,owner,r.text)
+   if(!splitAnswer)model.learn(membership.get(first.uid),r.text)
+   if(!splitAnswer)addOptions(groups,owner,r.text)
   }
   // A manual selection is a boundary after a message, never a rewrite of earlier turns.
   const pick=doc.continueAfter?.[r.id]
