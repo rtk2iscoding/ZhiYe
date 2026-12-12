@@ -3,7 +3,7 @@ const selector='[data-message-author-role="user"],[data-message-author-role="ass
 let dirty=true,last='',rows=[],rev=0,changed=0
 const session=crypto.randomUUID()
 let scanCache=null,cachePath=''
-new MutationObserver(()=>{scanCache=null;dirty=true;changed=Date.now()}).observe(document.body,{subtree:true,childList:true,characterData:true})
+new MutationObserver(()=>{scanCache=null;dirty=true;changed=Date.now()}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-message-id','data-message-author-role','data-content-search-unit-key','data-turn-id','data-message-key']})
 function extract(el){
  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
  const parts=[];let text='',n,prev
@@ -50,11 +50,14 @@ function jump(q){
   const normalize=text=>text.replace(/\s+/g,' ').trim()
   const saved=normalize(q.text),quote=normalize(q.quote)
   const context=normalize(q.text.slice(Math.max(0,q.start-50),q.start+q.quote.length+50))
-  const matches=list.filter(r=>{
-   if(q.role&&r.role!==q.role)return false
-   const live=normalize(r.text)
-   return live===saved||(context.length>=24&&live.includes(context)&&live.includes(quote))
-  })
+  const exact=[],partial=[]
+  for(const candidate of list){
+   if(q.role&&candidate.role!==q.role)continue
+   const live=normalize(candidate.text)
+   if(live===saved)exact.push(candidate)
+   else if(context.length>=24&&live.includes(context)&&live.includes(quote))partial.push(candidate)
+  }
+  const matches=exact.length?exact:partial
   if(matches.length>1)return 'ambiguous'
   row=matches[0]
  }

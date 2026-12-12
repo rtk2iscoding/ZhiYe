@@ -51,7 +51,7 @@ function Card({data,outline=false}){
  <div className="turn-tools"><Grip data={data}/>
  {count>0&&<button className="nodrag" aria-expanded={!collapsed} onClick={toggle}>{collapsed?'展开':'收起'} · {count}</button>}</div>
  {[...card.questions,...card.answers].map(n=><div className="turn-line" key={n.uid}>
- <Grip data={data} node={n}/><button className="nodrag turn-jump" title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
+ <Grip data={data} node={n}/><button className="nodrag turn-jump" data-source={n.uid} title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
  <button className="nodrag" disabled={!editable} title="编辑节点" onClick={()=>rename(n)}>⋯</button>
  {card.answers.includes(n)&&<button className="nodrag" disabled={!editable} title="删除此回答" onClick={()=>remove(n)}>×</button>}
  </div>)}

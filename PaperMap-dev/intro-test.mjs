@@ -21,19 +21,40 @@ try{
   const el=document.createElement('div');el.dataset.messageId=r.id;el.dataset.messageAuthorRole=r.role;el.style.whiteSpace='pre-wrap';el.textContent=r.text;document.querySelector('main').append(el)
  }},normalized)
  const panel=await ctx.newPage();await panel.goto(new URL('panel.html',sw.url()).href);await chat.bringToFront()
- await panel.locator('.turn-jump').nth(graph.length-1).waitFor()
+ await panel.locator('.turn-jump').first().waitFor()
+ await panel.evaluate(()=>{
+  document.addEventListener('click',e=>{if(e.target.closest('.turn-jump'))window.clickAt=performance.timeOrigin+performance.now()},true)
+  const send=chrome.tabs.sendMessage.bind(chrome.tabs)
+  chrome.tabs.sendMessage=async(...args)=>{
+   const value=await send(...args)
+   if(args[1]?.type==='jump')window.jumpReply={value,time:performance.timeOrigin+performance.now()}
+   return value
+  }
+ })
+ await chat.evaluate(()=>document.addEventListener('selectionchange',()=>{
+  window.selectionAt=performance.timeOrigin+performance.now()
+ }))
+
  for(const i of [5,7,9]){
   const r=rows[i],idx=graph.findIndex(n=>n.id===r.id)
   // Force a React remount with a different message ID and a shifted text offset.
   await chat.evaluate(id=>{
    const el=document.querySelector('[data-message-id="'+CSS.escape(id)+'"]')
    el.dataset.messageId=id+'-new';el.prepend('  ')
+   if(id===document.querySelectorAll('main > div')[7]?.dataset.messageId?.replace(/-new$/,'')){
+    const similar=el.cloneNode(true);similar.dataset.messageId='longer-reply'
+    similar.append('这是后续扩展内容。');el.after(similar)
+   }
   },r.id)
   const start=performance.now()
-  await panel.locator('.turn-jump').nth(idx).click()
+  await panel.locator('[data-source='+JSON.stringify(graph[idx].uid)+']').click()
   await chat.waitForFunction(id=>getSelection().anchorNode?.parentElement.closest('[data-message-id]')?.dataset.messageId===id+'-new',r.id,{timeout:4000})
   assert.equal(await chat.evaluate(()=>[...CSS.highlights.get('papermap')][0].toString()),graph[idx].quote)
-  console.log('PASS branch and answer',i,'click to verified highlight',Math.round(performance.now()-start),'ms')
+  const elapsed=Math.round(performance.now()-start)
+  const [selected,click,reply]=await Promise.all([chat.evaluate(()=>window.selectionAt),panel.evaluate(()=>window.clickAt),panel.evaluate(()=>window.jumpReply)])
+  assert.equal(reply.value,'ok')
+  console.log(`answer ${i}: selection ${Math.round(selected-click)} ms, jump reply ${Math.round(reply.time-click)} ms, verified ${elapsed} ms`)
+  assert.ok(elapsed<2000,'定位应在 4 秒预算的一半内完成')
   await chat.evaluate(id=>{document.querySelector('[data-message-id="'+CSS.escape(id+'-new')+'"]').dataset.messageId=id},r.id)
  }
  
