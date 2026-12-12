@@ -27,6 +27,24 @@ try{
  const coords=await p.locator('.react-flow__node').evaluateAll(es=>Object.fromEntries(es.map(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return [e.dataset.id,[m.e,m.f]]})))
  assert.equal(coords.m2[1],coords.m6[1]);assert.ok(coords.m0[1]<coords.m2[1]&&coords.m2[1]<coords.m4[1])
  assert.notEqual(coords.m2[0],coords.m6[0])
+ async function stableFold(id){
+  const c=card(id),before=await c.boundingBox()
+  for(const name of [/收起/,/展开/]){
+   await c.getByRole('button',{name}).click()
+   await c.getByRole('button',{name:name.source==='收起'?/展开/:/收起/}).waitFor()
+   await p.waitForFunction(([id,x,y])=>{
+    const r=document.querySelector('[data-turn="'+id+'"]').getBoundingClientRect()
+    return Math.abs(r.x-x)<=1&&Math.abs(r.y-y)<=1
+   },[id,before.x,before.y],{timeout:2000})
+  }
+ }
+ await stableFold('m0')
+ await p.getByText('大纲',{exact:true}).click();await p.locator('.turn-outline').waitFor()
+ await p.locator('.turn-outline').evaluate(e=>{e.style.maxHeight='230px';e.scrollTop=115})
+ assert.ok(await p.locator('.turn-outline').evaluate(e=>e.scrollTop)>0)
+ await stableFold('m2')
+ await p.getByText('脑图',{exact:true}).click();await edge('m4','m2')
+ console.log('PASS fold/unfold anchor within 1 CSS pixel in map and scrolled outline')
  await card('m2').getByText('用停顿表达犹豫。',{exact:false}).click()
  await chat.waitForFunction(()=>getSelection().toString()==='用停顿表达犹豫。')
  await card('m2').getByText('先聊心理描写。',{exact:false}).click()

@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useRef} from 'react'
+import React,{useState,useEffect,useLayoutEffect,useRef} from 'react'
 import {ReactFlow,Background,Controls,Handle,Position} from '@xyflow/react'
 import {validMove} from './turns'
 function Grip({data,node}){
@@ -60,7 +60,7 @@ function Card({data,outline=false}){
 const types={turn:Card}
 export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move,report,editable,active,focus,query,outline}){
  const [canvas,init]=useState(null)
- const mapElement=useRef(null)
+ const mapElement=useRef(null),outlineElement=useRef(null),foldAnchor=useRef(null)
  const {cards,owner}=tree,children=new Map(),vertices=[],edges=[]
  const matches=new Set(),included=new Set()
  const term=query.trim().toLowerCase()
@@ -84,7 +84,7 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
   const width=208,height=45+46*(card.questions.length+card.answers.length)
   const handles=[{type:'target',position:Position.Top,x:width/2-3,y:-3,width:6,height:6},
    {type:'source',position:Position.Bottom,x:width/2-3,y:height-3,width:6,height:6}]
-  const v={id:card.id,type:'turn',width,height,handles,position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
+  const v={id:card.id,type:'turn',width,height,handles,position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:event=>toggleAt(card.id,event.currentTarget)}}
   vertices.push(v);depths.push(depth)
   heights[depth]=Math.max(heights[depth]||0,66+50*(card.questions.length+card.answers.length))
   const xs=shown.map(child=>place(child,depth+1))
@@ -96,6 +96,31 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
  const ys=[0]
  for(const h of heights)ys.push(ys.at(-1)+h+58)
  vertices.forEach((v,i)=>v.position.y=ys[depths[i]])
+ function toggleAt(id,button){
+  const rect=button.closest('[data-turn]').getBoundingClientRect()
+  foldAnchor.current={id,outline,folded:!fold.includes(id),x:rect.left,y:rect.top}
+  toggle(id)
+ }
+ useLayoutEffect(()=>{
+  const a=foldAnchor.current
+  if(!a||a.outline!==outline||fold.includes(a.id)!==a.folded)return
+  foldAnchor.current=null
+  if(outline){
+   const box=outlineElement.current
+   const card=box?.querySelector('[data-turn="'+CSS.escape(a.id)+'"]')
+   if(!card)return
+   const desired=box.scrollTop+card.getBoundingClientRect().top-a.y
+   const extra=desired-(box.scrollHeight-box.clientHeight)
+   if(extra>0)box.style.paddingBottom=(parseFloat(getComputedStyle(box).paddingBottom)+Math.ceil(extra))+'px'
+   box.scrollTop=desired
+  }else if(canvas&&mapElement.current){
+   const vertex=vertices.find(v=>v.id===a.id)
+   if(!vertex)return
+   const rect=mapElement.current.getBoundingClientRect(),{zoom}=canvas.getViewport()
+   // The measured card is inside the node's one-pixel border.
+   canvas.setViewport({zoom,x:a.x-rect.left-(vertex.position.x+1)*zoom,y:a.y-rect.top-(vertex.position.y+1)*zoom})
+  }
+ },[fold,outline,canvas])
  useEffect(()=>{
   if(!canvas)return
   const target=vertices.find(v=>v.id===(term?[...matches][0]:focus?current:vertices[0]?.id))
@@ -107,6 +132,6 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
 
  },[canvas,focus,query,vertices.length===0])
  if(!vertices.length)return <main><article>{term?'没有匹配的问答':'等待聊天消息…'}</article></main>
- if(outline)return <main className="turn-outline">{vertices.map((v,i)=><div key={v.id} style={{marginLeft:Math.min(depths[i],5)*10}}><Card data={v.data} outline/></div>)}</main>
+ if(outline)return <main ref={outlineElement} className="turn-outline">{vertices.map((v,i)=><div key={v.id} style={{marginLeft:Math.min(depths[i],5)*10}}><Card data={v.data} outline/></div>)}</main>
  return <div ref={mapElement} className="map"><ReactFlow onInit={init} nodes={vertices} edges={edges} nodeTypes={types} nodesConnectable={false} nodesDraggable={false} defaultViewport={{x:12,y:16,zoom:.82}} minZoom={.08}><Background/><Controls showInteractive={false}/></ReactFlow></div>
 }
