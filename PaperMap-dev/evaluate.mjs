@@ -10,6 +10,7 @@ let parents=0,topics=0,titles=0
 for(const [i,t] of corpus.entries()){
  for(const role of ['q','a']){
   const node=byId.get(role+i)
+  assert.ok([...node.label].length<=20,node.label)
   const parent=role==='a'?'q'+i:last.get(t.topic)??(i?'q0':undefined)
   parents+=Number(byUid.get(node.parent)?.id===parent)
   titles+=Number(node.label.includes(t[role+'key']))
@@ -22,4 +23,4 @@ for(const [i,t] of corpus.entries()){
 }
 const n=rows.length
 console.log(`${corpus.length} turns, ${n} nodes: topic ${topics}/${n}, title ${titles}/${n}, parent ${parents}/${n}`)
-assert.ok(topics/n>=.90&&titles/n>=.85&&parents/n>=.95)
+assert.ok(topics/n>=.90&&titles===n&&parents/n>=.95)

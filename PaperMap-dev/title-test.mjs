@@ -17,6 +17,9 @@ try{
  await replies.nth(1).waitFor()
  const labels=await replies.allTextContents()
  for(const [i,a] of answers.entries())assert.ok(labels[i].includes(a))
+ assert.equal(await replies.nth(1).getAttribute('title'),opening+answers[1])
+ const style=await replies.nth(1).locator('.turn-title').evaluate(el=>[getComputedStyle(el).whiteSpace,getComputedStyle(el).textOverflow])
+ assert.deepEqual(style,['nowrap','ellipsis'])
  const target=panel.locator('.turn-line').filter({hasText:answers[1]})
  await target.getByTitle('编辑节点').click()
  await panel.getByLabel('节点标题').fill('用标点翻译犹豫语气')
@@ -26,7 +29,7 @@ try{
  await panel.locator('.turn-jump').nth(3).waitFor()
  await panel.getByPlaceholder('搜索原句或标题').fill('翻译犹豫')
  assert.equal(await panel.locator('.react-flow__node.match').count(),1)
- await panel.getByTitle('用标点翻译犹豫语气',{exact:true}).click()
+ await panel.locator('.turn-title').filter({hasText:'用标点翻译犹豫语气'}).click()
  await chat.waitForFunction(()=>getSelection().anchorNode?.parentElement.closest('[data-message-id]')?.dataset.messageId==='m3')
  const location=await chat.evaluate(()=>{
   const range=[...CSS.highlights.get('papermap')][0]

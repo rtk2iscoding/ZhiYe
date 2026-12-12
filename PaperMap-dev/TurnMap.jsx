@@ -51,7 +51,7 @@ function Card({data,outline=false}){
  <div className="turn-tools"><Grip data={data}/>
  {count>0&&<button className="nodrag" aria-expanded={!collapsed} onClick={toggle}>{collapsed?'展开':'收起'} · {count}</button>}</div>
  {[...card.questions,...card.answers].map(n=><div className="turn-line" key={n.uid}>
- <Grip data={data} node={n}/><button className="nodrag turn-jump" data-source={n.uid} title={n.label} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i>{n.label}{n.pendingTopic&&<small> · 待确认</small>}</button>
+ <Grip data={data} node={n}/><button className="nodrag turn-jump" data-source={n.uid} title={n.fullText} onClick={()=>jump(n)}><i>{card.questions.includes(n)?'问':'答'}</i><span className="turn-title">{n.label}</span>{n.pendingTopic&&<small>待确认</small>}</button>
  <button className="nodrag" disabled={!editable} title="编辑节点" onClick={()=>rename(n)}>⋯</button>
  {card.answers.includes(n)&&<button className="nodrag" disabled={!editable} title="删除此回答" onClick={()=>remove(n)}>×</button>}
  </div>)}
@@ -81,14 +81,14 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
   const collapsed=!term&&fold.includes(card.id)
   const shown=collapsed?[]:kids.filter(c=>!term||included.has(c.id))
   // Supply the initial geometry when a saved view remounts, before ResizeObserver fires.
-  const width=208,height=45+46*(card.questions.length+card.answers.length)
+  const width=286,height=45+46*(card.questions.length+card.answers.length)
   const handles=[{type:'target',position:Position.Top,x:width/2-3,y:-3,width:6,height:6},
    {type:'source',position:Position.Bottom,x:width/2-3,y:height-3,width:6,height:6}]
   const v={id:card.id,type:'turn',width,height,handles,position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:event=>toggleAt(card.id,event.currentTarget)}}
   vertices.push(v);depths.push(depth)
   heights[depth]=Math.max(heights[depth]||0,66+50*(card.questions.length+card.answers.length))
   const xs=shown.map(child=>place(child,depth+1))
-  v.position.x=xs.length?(xs[0]+xs.at(-1))/2:column++*234
+  v.position.x=xs.length?(xs[0]+xs.at(-1))/2:column++*312
   if(card.parent)edges.push({id:'e'+card.id,source:card.parent,target:card.id,type:'smoothstep'})
   return v.position.x
  }
@@ -126,8 +126,8 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
   const target=vertices.find(v=>v.id===(term?[...matches][0]:focus?current:vertices[0]?.id))
   if(!target)return
   const width=mapElement.current?.clientWidth||360
-  const zoom=term||focus? .82 : Math.min(.88,Math.max(.45,(width-24)/Math.max(208,column*234-26)))
-  const x=term||focus?(width-208*zoom)/2-target.position.x*zoom:Math.min(12,(width-208*zoom)/2-target.position.x*zoom)
+  const zoom=term||focus? .82 : Math.min(.88,Math.max(.45,(width-24)/Math.max(286,column*312-26)))
+  const x=term||focus?(width-286*zoom)/2-target.position.x*zoom:Math.min(12,(width-286*zoom)/2-target.position.x*zoom)
   canvas.setViewport({x,y:16-target.position.y*zoom,zoom})
 
  },[canvas,focus,query,vertices.length===0])

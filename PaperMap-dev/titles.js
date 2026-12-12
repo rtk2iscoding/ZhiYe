@@ -13,12 +13,19 @@ function words(text){
  return new Set([...(lower.match(/[a-z0-9]+/g)||[]),...Array.from(lower.matchAll(/(?=([\u3400-\u9fff]{2}))/g),m=>m[1])])
 }
 function compact(sentence){
- if(sentence.length<=52)return sentence
- const clauses=sentence.split(/[，,：:]/)
- const first=clauses[0].trim()
- return first.length>=10&&first.length<=52?first:first.length>52?first.slice(0,51)+'…':sentence.slice(0,51)+'…'
+ let core=sentence.replace(/^(?:请帮我看看|麻烦你帮我|能不能帮我|我想请问|请问)[，,：:\s]*/,'').trim()
+ if([...core].length<=20)return core
+ core=core.replace(/^(?:回到|继续讨论|关于)[^，,]{1,14}[，,]\s*/,'')
+  .replace(/^(?:针对|对于)([^，,]+)[，,]\s*(?:建议|我们可以)/,'$1：')
+  .replace(/(?:这一点|这个问题)?(?:具体应该怎么写|需要说明哪些细节|应该如何进行说明)[？?]?$/,'')
+  .replace(/([\u3400-\u9fff])（[A-Za-z][^（）]+）/g,'$1')
+ const translated=core.match(/^[A-Za-z][A-Za-z ’'&–-]+[（(]([\u3400-\u9fff]{2,20})[）)]/)
+ if(translated)core=core.replace(translated[0],translated[1])
+ const chars=[...core.trim()]
+ return chars.length<=20?chars.join(''):chars.slice(0,19).join('')+'…'
 }
 export function assignTitles(nodes,doc){
+ const fullText=new Map(doc.rows.map(r=>[r.id,r.text]))
  const replies=doc.rows.filter(row=>row.role==='assistant')
  const frequency=new Map(),candidates=new Map()
  for(const r of replies){
@@ -52,6 +59,7 @@ export function assignTitles(nodes,doc){
   }
   const named=doc.titles?.[n.uid]
   const legacy=doc.edits[n.uid]
+  n.fullText=fullText.get(n.id)||n.quote
   n.label=named?.quote===n.quote&&named.label||legacy?.quote===n.quote&&legacy.label||title
  }
 }

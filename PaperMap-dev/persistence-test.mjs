@@ -45,7 +45,7 @@ try{
  await click('保存');await p.getByRole('alert').waitFor()
  assert.equal((await savedDoc()).titles,undefined)
  await click('重试保存');await p.locator('aside').waitFor({state:'hidden'})
- await card('m0').getByTitle('语料背景',{exact:true}).waitFor()
+ await card('m0').locator('.turn-title').filter({hasText:'语料背景'}).waitFor()
  await click('V1');await p.locator('.branchbar strong').filter({hasText:'V1 · 抽样细节'}).waitFor();await append([[12,'user','补充结论。']]);await card('m12').waitFor()
  await edit('m8');await p.locator('aside select').first().selectOption('')
  await p.getByPlaceholder('例如 2').fill('3');await accept()
@@ -98,7 +98,7 @@ try{
  for(const key of ['rows','titles','branchParents','mapFold','edits','removedAnswers','continueAfter','ui'])assert.deepEqual(after[key],before[key],key)
  await p.getByRole('button',{name:'提示词',pressed:true}).waitFor()
  await click('思路图');await p.getByText('脑图',{exact:true}).waitFor()
- await card('m0').getByTitle('语料背景',{exact:true}).waitFor()
+ await card('m0').locator('.turn-title').filter({hasText:'语料背景'}).waitFor()
  await card('m6').getByRole('button',{name:/展开/}).click();await card('m4').waitFor()
  console.log('PASS persistence matrix, retry of rejected edit and transient capture, 180 saved messages with only 10 mounted, restored outline and tab')
 }finally{await ctx.close()}
