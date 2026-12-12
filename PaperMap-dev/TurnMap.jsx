@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useLayoutEffect,useRef} from 'react'
-import {ReactFlow,Background,Controls,Handle,Position} from '@xyflow/react'
+import {ReactFlow,Background,Controls,ControlButton,Handle,Position} from '@xyflow/react'
 import {validMove} from './turns'
 function Grip({data,node}){
  const {card,editable,cards,move,report}=data
@@ -96,6 +96,14 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
  const ys=[0]
  for(const h of heights)ys.push(ys.at(-1)+h+58)
  vertices.forEach((v,i)=>v.position.y=ys[depths[i]])
+ function fitMap(){
+  if(!canvas||!mapElement.current||!vertices.length)return
+  const box=mapElement.current
+  const left=Math.min(...vertices.map(v=>v.position.x)),right=Math.max(...vertices.map(v=>v.position.x+v.width))
+  const bottom=Math.max(...vertices.map(v=>v.position.y+v.height))
+  const zoom=Math.max(.15,Math.min(1,(box.clientWidth-32)/(right-left),(box.clientHeight-32)/bottom))
+  canvas.setViewport({zoom,x:(box.clientWidth-(right-left)*zoom)/2-left*zoom,y:(box.clientHeight-bottom*zoom)/2})
+ }
  function toggleAt(id,button){
   const rect=button.closest('[data-turn]').getBoundingClientRect()
   foldAnchor.current={id,outline,folded:!fold.includes(id),x:rect.left,y:rect.top}
@@ -133,5 +141,5 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
  },[canvas,focus,query,vertices.length===0])
  if(!vertices.length)return <main><article>{term?'没有匹配的问答':'等待聊天消息…'}</article></main>
  if(outline)return <main ref={outlineElement} className="turn-outline">{vertices.map((v,i)=><div key={v.id} style={{marginLeft:Math.min(depths[i],5)*10}}><Card data={v.data} outline/></div>)}</main>
- return <div ref={mapElement} className="map"><ReactFlow onInit={init} nodes={vertices} edges={edges} nodeTypes={types} nodesConnectable={false} nodesDraggable={false} defaultViewport={{x:12,y:16,zoom:.82}} minZoom={.08}><Background/><Controls showInteractive={false}/></ReactFlow></div>
+ return <div ref={mapElement} className="map"><ReactFlow onInit={init} nodes={vertices} edges={edges} nodeTypes={types} nodesConnectable={false} nodesDraggable={false} defaultViewport={{x:12,y:16,zoom:.82}} minZoom={.15} maxZoom={2} zoomOnScroll panOnScroll={false} preventScrolling><Background/><Controls showInteractive={false} showFitView={false}><ControlButton title="适应视图" aria-label="适应视图" onClick={fitMap}>⛶</ControlButton></Controls></ReactFlow></div>
 }

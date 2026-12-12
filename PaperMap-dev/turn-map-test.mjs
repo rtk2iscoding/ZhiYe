@@ -38,6 +38,35 @@ try{
    },[id,before.x,before.y],{timeout:2000})
   }
  }
+ const transform=()=>p.locator('.react-flow__viewport').evaluate(el=>{
+  const m=new DOMMatrix(getComputedStyle(el).transform);return {x:m.e,y:m.f,z:m.a}
+ })
+ const bounds=await p.locator('.react-flow').boundingBox(),pt={x:135,y:85}
+ await p.mouse.move(bounds.x+pt.x,bounds.y+pt.y)
+ const beforeZoom=await transform()
+ await p.mouse.wheel(0,-160)
+ await p.waitForFunction(z=>new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a>z,beforeZoom.z)
+ const zoomed=await transform()
+ for(const key of ['x','y'])assert.ok(Math.abs((pt[key]-beforeZoom[key])/beforeZoom.z-(pt[key]-zoomed[key])/zoomed.z)<1)
+ await card('m0').locator('.turn-jump').first().click()
+ await chat.waitForFunction(()=>getSelection().toString()==='A 有哪些研究方向？')
+ await card('m4').locator('.turn-tools .grip').dragTo(card('m6'));await edge('m4','m6')
+ await card('m4').locator('.turn-tools .grip').dragTo(card('m2'));await edge('m4','m2')
+ await stableFold('m0')
+ for(const [delta,limit] of [[-4500,2],[4500,.15]]){
+  await p.mouse.move(bounds.x+pt.x,bounds.y+pt.y)
+  for(let i=0;i<12;i++)await p.mouse.wheel(0,delta)
+  await p.waitForFunction(limit=>Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a-limit)<.0001,limit,{timeout:3000})
+ }
+ await p.getByRole('button',{name:'适应视图'}).click()
+ await p.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a>.15)
+ const fitted=await transform()
+ await chat.bringToFront();await chat.evaluate(()=>document.body.style.minHeight='400vh')
+ await chat.mouse.move(40,40);await chat.mouse.wheel(0,240)
+ await chat.waitForFunction(()=>scrollY>0)
+ assert.deepEqual(await transform(),fitted)
+ await p.bringToFront()
+ console.log('PASS wheel around cursor, limits 15–200%, fit, source selection and independent page scrolling')
  await stableFold('m0')
  await p.getByText('大纲',{exact:true}).click();await p.locator('.turn-outline').waitFor()
  await p.locator('.turn-outline').evaluate(e=>{e.style.maxHeight='230px';e.scrollTop=115})
