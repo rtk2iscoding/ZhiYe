@@ -1,11 +1,14 @@
-const ready=new Promise((resolve,reject)=>{
+let ready
+function connect(){
+ return ready??=new Promise((resolve,reject)=>{
  const r=indexedDB.open('papermap',1)
  r.onupgradeneeded=()=>r.result.createObjectStore('maps')
  r.onsuccess=()=>resolve(r.result)
- r.onerror=()=>reject(r.error)
-})
+ r.onerror=()=>{ready=undefined;reject(r.error)}
+ })
+}
 export async function update(key,fn){
- const db=await ready
+ const db=await connect()
  return new Promise((resolve,reject)=>{
   const tx=db.transaction('maps','readwrite'),s=tx.objectStore('maps'),q=s.get(key)
   let result

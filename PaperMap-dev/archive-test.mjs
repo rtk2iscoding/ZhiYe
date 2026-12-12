@@ -70,6 +70,7 @@ try{
  console.log('PASS uncached backfill')
  await chat.goto('https://chatgpt.com/c/different')
  await see('180 / 180 条消息')
+ await click('提示词');await search('蓝鲸')
  assert.doesNotMatch(await p.locator('main').innerText(),/蓝鲸/)
  console.log('PASS isolation')
  }catch(e){console.error((await p.locator('body').innerText()).slice(0,420));throw e}

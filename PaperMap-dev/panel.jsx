@@ -12,8 +12,16 @@ let loading=false
 let current='',stamp='',tabId,paused=false,busy=false,epoch=0
 const short=(s,n=42)=>s.length>n?s.slice(0,n)+'…':s
 function App(){
- const [doc,set]=useState(empty),[notice,say]=useState('正在连接当前标签页…'),[count,visible]=useState(0),[query,search]=useState(''),[mode,view]=useState(true),[edit,choose]=useState(null),[fold,collapse]=useState([]),[menu,toggle]=useState(false),[stop,halt]=useState(false),[selected,select]=useState('')
- const [tab,switchTab]=useState('思路图'),[waiting,wait]=useState(false),[loaded,track]=useState(new Set())
+ const [doc,set]=useState(empty),[notice,say]=useState('正在连接当前标签页…'),[count,visible]=useState(0),[query,search]=useState(''),[edit,choose]=useState(null),[fold,collapse]=useState([]),[menu,toggle]=useState(false),[stop,halt]=useState(false),[selected,select]=useState('')
+ const [waiting,wait]=useState(false),[loaded,track]=useState(new Set())
+ const mode=doc.ui?.mode!=='outline',tab=doc.ui?.tab||'思路图'
+ const [failed,setFailed]=useState({})
+ const writes=useRef(new Map()),saving=useRef(new Set()),unsynced=useRef(new Map())
+ function preferences(change){
+  const apply=d=>({...d,ui:{...d.ui,...change}})
+  if(durable)save(apply)
+  else set(apply)
+ }
  const {nodes,tips,active}=useMemo(()=>route(doc),[doc])
  const lastLocated=useRef(null)
  const [focus,center]=useState(0)
@@ -43,13 +51,18 @@ function App(){
     const p=await chrome.tabs.sendMessage(t.id,{type:'read',stamp})
     if(e!==epoch||p.key!==path)return
     if(p.waiting){say('等待回复完成…');return}
-    if(!p.rows){say(prev=>prev==='等待回复完成…'?'已完成检查':prev);return}
+    if(!p.rows&&!unsynced.current.has(path)){say(prev=>prev==='等待回复完成…'?'已完成检查':prev);return}
     const persist=/\/(c|share)\/[^/]+/.test(path)
-    const apply=d=>({...merge(d,p.rows),title:p.title,key:path})
+    const batches=unsynced.current.get(path)||[]
+    if(p.rows&&batches.at(-1)?.stamp!==p.stamp)batches.push(p)
+    unsynced.current.set(path,batches)
+    const last=batches.at(-1)
+    const apply=d=>({...batches.reduce((state,b)=>merge(state,b.rows),d),title:last.title,key:path})
     const next=persist?await update(path,apply):apply(empty)
+    unsynced.current.delete(path)
     if(e!==epoch)return
-    track(new Set(p.rows.map(r=>r.id)));set(next);visible(p.rows.length);stamp=p.stamp
-    say(prev=>prev==='已选中原句'||prev.startsWith('已补载 ')?prev:!p.rows.length?'网页暂未加载消息，可搜索本地记录':persist?'已保存到本机':'临时会话，尚未保存')
+    track(new Set(last.rows.map(r=>r.id)));set(next);visible(last.rows.length);stamp=last.stamp
+    say(prev=>prev==='已选中原句'||prev.startsWith('已补载 ')?prev:!last.rows.length?'网页暂未加载消息，可搜索本地记录':persist?'已保存到本机':'临时会话，尚未保存')
    }catch(err){if(e===epoch){stamp='';say(/receiving end|connection|message port/i.test(err.message)?'请刷新 ChatGPT 页面后重试':'同步失败，将重试 · '+err.message)}}
    finally{busy=false}
   }
@@ -94,13 +107,29 @@ function App(){
    say(res==='ambiguous'?'有多处相同原文，无法唯一定位':'采集已暂停，原文未加载')
   }catch{say('网页未连接，请刷新 ChatGPT 页面')}
  }
- async function save(fn){
+ function save(fn){
   const k=doc.key
+  const queue=writes.current.get(k)||[]
+  queue.push(fn);writes.current.set(k,queue)
+  return flush(k)
+ }
+ async function flush(k){
+  if(saving.current.has(k))return
+  saving.current.add(k)
+  const queue=writes.current.get(k)
   try{
-   epoch++
-   const result=await update(k,fn)
-   if(k===current){set(result||empty);choose(null);say(result?'已保存到本机':'已清除并暂停采集')}
-  }catch(err){say('保存失败 · '+err.message)}
+   while(queue?.length){
+    epoch++
+    const result=await update(k,queue[0])
+    queue.shift()
+    if(k===current){set(result||empty);choose(null);say(result?'已保存到本机':'已清除并暂停采集')}
+   }
+   writes.current.delete(k)
+   setFailed(prev=>({...prev,[k]:undefined}))
+  }catch(err){
+   setFailed(prev=>({...prev,[k]:err.message||'本机存储暂不可用'}))
+   if(k===current)say('保存失败，改动已保留，可重试')
+  }finally{saving.current.delete(k)}
  }
  function backup(){
   const a=document.createElement('a');a.download='枝页-'+doc.key.split('/').pop()+'.json'
@@ -125,7 +154,8 @@ function App(){
  const branches=branchState(tree,doc,active)
  function switchBranch(id,promote=false){
   const card=tree.cards.get(id)
-  const tip=branches.tips.get(id)||[...card.questions,...card.answers].at(-1)
+  const nextBranches=branchState(tree,{...doc,branchRoots:[...branches.roots,id]},active)
+  const tip=nextBranches.tips.get(id)||[...card.questions,...card.answers].at(-1)
   const boundary=doc.rows.at(-1).id
   save(d=>{
    if(d.rows.at(-1)?.id!==boundary)throw Error('对话已更新，请重新选择')
@@ -171,13 +201,13 @@ function App(){
   if(confirm('从枝页索引删除这条回答？问题和后续分支将保留。'))save(d=>({...d,removedAnswers:{...d.removedAnswers,[n.id]:true}}))
  }
  return <>
- <header><div><b>⑂ 枝页</b><small>{stop?'已暂停':count+' / '+doc.rows.length+' 条消息'}</small></div>{tab==='思路图'&&<button onClick={()=>view(!mode)}>{mode?'大纲':'脑图'}</button>}<button disabled={waiting} onClick={()=>toggle(!menu)}>管理</button></header>
+ <header><div><b>⑂ 枝页</b><small>{stop?'已暂停':count+' / '+doc.rows.length+' 条消息'}</small></div>{tab==='思路图'&&<button onClick={()=>preferences({mode:mode?'outline':'map'})}>{mode?'大纲':'脑图'}</button>}<button disabled={waiting} onClick={()=>toggle(!menu)}>管理</button></header>
  {menu&&<nav><button onClick={()=>{paused=!paused;epoch++;halt(paused);stamp='';say(paused?'采集已暂停':'正在同步…')}}>{stop?'继续采集':'暂停采集'}</button>
  <button disabled={!doc.rows.length} onClick={backup}>导出 JSON</button>
  <button disabled={!durable||stop} onClick={()=>document.getElementById('file').click()}>导入备份</button><input hidden id="file" type="file" accept=".json" onChange={e=>{restore(e.target.files[0]);e.target.value=''}}/>
  <button disabled={!durable} onClick={()=>{if(confirm('清除此对话的本地记录、历史版本和校正？不影响 ChatGPT 原文。')){track(new Set());paused=true;halt(true);stamp='';visible(0);save(()=>null)}}}>清除本地记录</button></nav>}
  <h2>{doc.title||'论文思路图'}</h2>
- <div className="tabs">{['思路图','提示词','历史版本'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{switchTab(t);toggle(false);search('');view(true)}}>{t}</button>)}</div>
+ <div className="tabs">{['思路图','提示词','历史版本'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{preferences({tab:t});toggle(false);search('')}}>{t}</button>)}</div>
  <div className="search"><input type="search" placeholder={tab==='思路图'?'搜索原句或标题':'搜索'+tab+'全文'} value={query} onChange={e=>{search(e.target.value)}}/>
  {waiting?<button onClick={()=>chrome.tabs.sendMessage(tabId,{type:'cancel'}).catch(()=>{})}>停止查找</button>:tab==='思路图'?<button disabled={!durable||!parents.size} onClick={()=>save(d=>({...d,mapFold:mapFold.length?[]:[...parents]}))}>{mapFold.length?'全部展开':'全部收起'}</button>:tab==='提示词'&&<button disabled={stop||!durable} onClick={()=>{toggle(false);earlier()}}>补载更早消息</button>}</div>
  {tab==='思路图'&&visibleActive&&<div className="branchbar">
@@ -193,6 +223,7 @@ function App(){
  {mode&&<button onClick={()=>center(x=>x+1)}>定位末端</button>}
  {selected&&byId.has(selected)&&selected!==active.uid&&<button disabled={!durable||stop||waiting} onClick={()=>follow(byId.get(selected))}>从此处继续</button>}
  </div></div>}
+ {failed[doc.key]&&<div role="alert">保存失败 · {failed[doc.key]} <button onClick={()=>flush(doc.key)}>重试保存</button></div>}
  <p role="status">{notice}</p>
  {tab!=='思路图'?<Archive key={tab} doc={doc} query={query} history={tab==='历史版本'} locate={jump} loaded={loaded} waiting={waiting||stop}/>:<TurnMap tree={tree} branch={branches.current} fold={mapFold} toggle={toggleCard} jump={jump} rename={choose} remove={removeAnswer} move={moveCard} report={say} editable={durable&&!stop&&!waiting} active={active} focus={focus} query={query} outline={!mode}/>}
  {edit&&<Editor key={edit.uid} n={edit} nodes={nodes} follow={follow} close={()=>choose(null)} save={(fix,changed)=>save(d=>({...d,titles:{...d.titles,[edit.uid]:{label:fix.label,quote:edit.quote}},edits:changed?{...d.edits,[edit.uid]:fix}:d.edits}))}/>}

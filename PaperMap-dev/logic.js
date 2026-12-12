@@ -173,6 +173,9 @@ export function restoreMap(old,d,edits){
  const branchParents=Object.fromEntries(Object.entries(d.branchParents||{}).filter(([,v])=>v===null||typeof v==='string'))
  const lineMoves=Object.fromEntries(Object.entries(d.lineMoves||{}).filter(([,v])=>v===null||typeof v==='string'))
  const branchState={}
+ if(d.ui&&['map','outline',undefined].includes(d.ui.mode)&&['思路图','提示词','历史版本',undefined].includes(d.ui.tab)){
+  branchState.ui={mode:d.ui.mode,tab:d.ui.tab}
+ }
  for(const key of ['mainBranch','currentBranch'])if(typeof d[key]==='string')branchState[key]=d[key]
  if(Array.isArray(d.branchRoots))branchState.branchRoots=d.branchRoots.filter(k=>typeof k==='string')
  return {...branchState,...merge({...old,history,rows:d.rows},old.rows),lineMoves:{...lineMoves,...old.lineMoves},removedAnswers:{...removedAnswers,...old.removedAnswers},branchParents:{...branchParents,...old.branchParents},mapFold:old.mapFold??(Array.isArray(d.mapFold)?d.mapFold.filter(v=>typeof v==='string'):[]),titles:{...titles,...old.titles},continueAfter:{...picks,...old.continueAfter},edits:{...edits,...old.edits}}

@@ -53,6 +53,8 @@ try{
  await expect('已保存到本机')
  await chat.evaluate(()=>document.querySelector('main').innerHTML=Array.from({length:180},(_,i)=>'<div data-message-id="long'+i+'" data-message-author-role="'+(i%2?'assistant':'user')+'">另外，研究变量'+i+'。</div>').join(''))
  await expect('180 / 184 条消息')
+ await p.reload();await chat.bringToFront();await expect('180 / 184 条消息')
+ await p.getByText('大纲',{exact:true}).click()
  await chat.evaluate(()=>Array.from(document.querySelectorAll('main div')).slice(0,160).forEach(e=>e.remove()))
  await expect('20 / 184 条消息')
  await chat.evaluate(()=>{

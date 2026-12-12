@@ -17,7 +17,7 @@ try{
  await ctx.route('https://chatgpt.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>两版论文提纲</title><main>'+html+'</main>'}))
  await chat.goto('https://chatgpt.com/c/branches')
  await p.setViewportSize({width:400,height:850})
- const open=async()=>{await p.goto(base+'/panel.html');await chat.bringToFront()}
+ const open=async()=>{await p.goto(base+'/panel.html');await p.bringToFront()}
  await open()
  p.setDefaultTimeout(9000)
  const click=s=>p.getByText(s,{exact:true}).first().click()
@@ -29,7 +29,7 @@ try{
  const edge=async(child,parent)=>p.waitForFunction(([c,a])=>document.querySelector('.react-flow__edge[data-id="e'+c+'"]')?.getAttribute('aria-label')?.includes('from '+a+' to '+c),[child,parent])
  await edge('m2','m0');await edge('m4','m2');await edge('m8','m6');await edge('m10','m4')
  await click('V2');await bar('V2 · 突出研究意义')
- await p.reload();await chat.bringToFront();await bar('V2 · 突出研究意义')
+ await p.reload();await p.bringToFront();await bar('V2 · 突出研究意义')
  await add('m12','增加案例分析。');await bar('V2 · 增加案例分析')
  await edge('m12','m8')
  await p.locator('.react-flow__edge').nth(4).waitFor({state:'attached'})
@@ -57,8 +57,9 @@ try{
  await click('提升当前分支')
  await p.reload();await p.bringToFront();await bar('V2')
  assert.equal(await branch.inputValue(),'m6')
+ await click('脑图')
  await p.locator('.current-branch[data-id="m6"]').waitFor()
  await add('m15','请补充证据。');await bar('请补充证据')
  await edge('m15','m14')
- console.log('PASS Chrome version chain, V2 button + reload, 11 edges, manual fork, switch back')
+ console.log('PASS Chrome version chain, V2 button + reload, rendered card edges, manual fork, switch back')
 }finally{await ctx.close()}

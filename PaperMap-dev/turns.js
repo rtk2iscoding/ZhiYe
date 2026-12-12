@@ -5,7 +5,10 @@ export function turnTree(nodes,doc){
  let lastQuestion
  for(const n of nodes){
   const user=roles.get(n.id)==='user'
-  const id=user?n.id:n.splitAnswer&&n.topicSource?n.uid:(n.splitAnswer&&owner.get(n.parent))||lastQuestion||n.id
+  const fixed=doc.edits[n.uid]?.quote===n.quote
+  let id=lastQuestion||n.id
+  if(user)id=n.id
+  else if(fixed||n.splitAnswer)id=!fixed&&n.topicSource?n.uid:owner.get(n.parent)||n.uid
   if(user)lastQuestion=id
   if(!cards.has(id))cards.set(id,{id,parent:owner.get(n.parent),questions:[],answers:[]})
   const card=cards.get(id)

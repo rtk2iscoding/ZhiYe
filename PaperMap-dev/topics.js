@@ -28,6 +28,10 @@ export function optionsIn(text){
    if(parts.length>=2&&!/[?？]/.test(inline[1])&&!/如何|怎么|哪些/.test(inline[1]))names.push(...parts.map(part=>terms(part.replace(/(?:这)?两个(?:方向|话题|选项).*$/,''))))
   }
  }
+ if(!names.some(Boolean)){
+  const single=text.match(/(?:一个|首选|唯一)(?:方向|话题|选项)[为是：:\s]+([^。！？\n]+)/)
+  if(single)names.push(terms(single[1]))
+ }
  const result=[...new Set(names.filter(Boolean))]
  return result
 }

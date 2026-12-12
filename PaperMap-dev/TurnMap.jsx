@@ -80,7 +80,11 @@ export default function TurnMap({tree,branch,fold,toggle,jump,rename,remove,move
   const kids=children.get(card.id)||[]
   const collapsed=!term&&fold.includes(card.id)
   const shown=collapsed?[]:kids.filter(c=>!term||included.has(c.id))
-  const v={id:card.id,type:'turn',position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
+  // Supply the initial geometry when a saved view remounts, before ResizeObserver fires.
+  const width=208,height=45+46*(card.questions.length+card.answers.length)
+  const handles=[{type:'target',position:Position.Top,x:width/2-3,y:-3,width:6,height:6},
+   {type:'source',position:Position.Bottom,x:width/2-3,y:height-3,width:6,height:6}]
+  const v={id:card.id,type:'turn',width,height,handles,position:{x:0,y:0},className:[matches.has(card.id)?'match':'',branch===card.id?'current-branch':''].join(' '),data:{card,cards,jump,rename,remove,move,report,editable,collapsed,count:kids.length,toggle:()=>toggle(card.id)}}
   vertices.push(v);depths.push(depth)
   heights[depth]=Math.max(heights[depth]||0,66+50*(card.questions.length+card.answers.length))
   const xs=shown.map(child=>place(child,depth+1))
