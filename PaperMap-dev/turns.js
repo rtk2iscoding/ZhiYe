@@ -1,3 +1,4 @@
+import {answerGroups} from './answer-index.js'
 // A visible card owns a user message and the assistant messages that follow it.
 export function turnTree(nodes,doc){
  const roles=new Map(doc.rows.map(r=>[r.id,r.role]))
@@ -17,7 +18,9 @@ export function turnTree(nodes,doc){
   else if(!doc.removedAnswers?.[n.id])card.answers.push(n)
  }
  const byUid=new Map(nodes.map(n=>[n.uid,n]))
- for(const [uid,to] of Object.entries(doc.lineMoves||{})){
+ // Materialize detached cards before moving their remaining passages into them.
+ const moves=Object.entries(doc.lineMoves||{}).sort((a,b)=>Number(b[1]===null)-Number(a[1]===null))
+ for(const [uid,to] of moves){
   const node=byUid.get(uid),source=cards.get(owner.get(uid))
   if(!node||!source)continue
   const field=source.questions.includes(node)?'questions':'answers'
@@ -51,6 +54,7 @@ export function turnTree(nodes,doc){
   }
   for(const id of path)checked.add(id)
  }
+ for(const card of cards.values())card.groups=answerGroups(card,doc)
  return {cards,owner}
 }
 export function validMove(cards,from,to){

@@ -31,3 +31,5 @@ section[data-current=true]{border-left:3px solid #178364;background:#edf6eb}
 .line-grip{font-size:12px;padding:2px 3px}.turn-outline{min-height:150px}.outline-turn{background:white;border:1px solid #c4d5c9}
 
 .turn-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.turn-jump i,.turn-jump small{flex:none}
+
+.sentence-index{height:168px;overflow:auto;overscroll-behavior:contain;border-top:1px solid #dce6df}.sentence-index button{display:block;width:100%;text-align:left;line-height:1.45;background:transparent;padding:5px 8px}.sentence-index button:hover{background:#edf4ee}

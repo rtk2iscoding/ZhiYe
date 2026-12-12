@@ -1,6 +1,6 @@
 import {LocalTopicClassifier} from './local-classifier.js'
 import {assignTitles} from './titles.js'
-import {addOptions,matchOption} from './topics.js'
+import {addOptions,matchOption,answerSections} from './topics.js'
 export function merge(doc,incoming){
  const rows=doc.rows.slice(),history={...doc.history}
  const byId=new Map(rows.map(r=>[r.id,r]))
@@ -12,7 +12,7 @@ export function merge(doc,incoming){
    if(old.text!==r.text){
     history[r.id]=[...(history[r.id]||[]),old].slice(-10)
     rows[pos]=r
-   }
+   }else if(r.headings||old.headings)rows[pos]=r
   }else rows.splice(pos,0,r)
  }
  return {...doc,rows,history}
@@ -50,8 +50,10 @@ export function route(doc){
   const mentions=r.role==='assistant'&&before?parts.map(m=>matchOption(groups,m[0],before.version,before.root)):[]
   // Repeated checklist items and option lists introduce choices; treat prose discussing
   // two previously offered topics as separate passages.
-  const passages=mentions.filter((o,i)=>o?.source&&!/^\s*(?:[-*•#]|\d+[.)、])/.test(parts[i][0]))
-  const splitAnswer=new Set(passages).size>1
+  const passages=mentions.filter((o,i)=>o?.source&&!o.aliases.includes(parts[i][0].trim().toLowerCase())&&!/^\s*(?:[-*•#]|\d+[.)、])/.test(parts[i][0]))
+  const sections=r.role==='assistant'?answerSections(parts,before,r.headings):new Map()
+  if(sections.size)groups.push({owner:before,options:[...new Set(sections.values())]})
+  const splitAnswer=sections.size>0||new Set(passages).size>1
   for(const [partIndex,m] of parts.entries()){
    const quote=m[0].trim()
    if(!quote||r.role==='assistant'&&/^(?:Worked for|Thought for|用时|已思考)\s*[0-9分秒小时ms. ]+$/i.test(quote))continue
@@ -61,7 +63,7 @@ export function route(doc){
    if(r.role==='assistant'){
     kind='回复'
     if(splitAnswer){
-     const hit=mentions[partIndex]
+     const hit=sections.size?sections.get(partIndex):mentions[partIndex]
      if(hit?.source){option=hit;parent=hit.tip||hit.source}
      else if(hit?.ambiguous)pendingTopic=hit.choices.join(' / ')
     }
@@ -122,6 +124,7 @@ export function route(doc){
    first??=node
    const topic=option||membership.get(parent?.uid)
    if(topic){
+    if(splitAnswer)node.answerTopic=topic.aliases[0]
     membership.set(uid,topic)
     topic.tip=node
    }

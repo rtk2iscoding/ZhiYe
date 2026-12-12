@@ -9,6 +9,6 @@
     "react-dom": "^19.3.1"
   },
   "scripts": {
-    "test": "node regression.mjs && node evaluate.mjs && node test.mjs && node topic-test.mjs && node title-test.mjs && node version-test.mjs && node archive-test.mjs && node intro-test.mjs && node turn-map-test.mjs && node persistence-test.mjs"
+    "test": "node regression.mjs && node evaluate.mjs && node test.mjs && node topic-test.mjs && node title-test.mjs && node version-test.mjs && node archive-test.mjs && node intro-test.mjs && node turn-map-test.mjs && node persistence-test.mjs && node long-answer-test.mjs"
   }
 }

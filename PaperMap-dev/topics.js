@@ -70,3 +70,25 @@ export function addOptions(groups,owner,text){
  }
  if(distinct.length)groups.push({owner,options:distinct})
 }
+
+// Treat a heading as a section only when followed by explanatory prose. A bare
+// vocabulary list or a sequence of suggested directions is still one answer.
+export function answerSections(parts,owner,headingOffsets){
+ if(!owner)return new Map()
+ const semantic=new Set(Array.isArray(headingOffsets)?headingOffsets:[])
+ const headers=[]
+ let section
+ for(const [index,part] of parts.entries()){
+  const text=part[0].trim()
+  const match=text.match(/^(?:#{1,6}\s+|(?:[一二三四五六七八九十]+、|\d+[.)、])\s*|\*\*)([^。！？!?：:\n]{2,48}?)(?:\*\*)?[：:]?$/)
+  if(match||semantic.has(part.index)){
+   section={index,name:match?match[1].trim():text,body:false}
+   headers.push(section)
+  }else if(section&&text.length>=8)section.body=true
+ }
+ const groups=[],valid=headers.filter(h=>h.body)
+ addOptions(groups,owner,valid.map(h=>'# '+h.name).join('\n'))
+ const group=groups[0]
+ if(!group||group.options.length<2)return new Map()
+ return new Map(valid.map(h=>[h.index,matchOption(groups,h.name,owner.version,owner.root)]).filter(([,o])=>o?.source))
+}

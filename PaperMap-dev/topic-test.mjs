@@ -47,7 +47,7 @@ try{
  for(const [c,a] of [['s2','s0'],['s4','s2'],['s6','s0'],['s8','s6']]){
   await panel.waitForFunction(([c,a])=>document.querySelector('.react-flow__edge[data-id="e'+c+'"]')?.getAttribute('aria-label')?.includes('from '+a+' to '+c),[c,a])
  }
- await panel.locator('[data-turn="s4"]').locator('.turn-title').filter({hasText:'停顿时长改按秒记录。'}).click()
+ await panel.locator('[data-turn="s4"]').locator('.turn-jump').filter({hasText:'答停顿时长'}).click()
  await chat.waitForFunction(()=>getSelection().toString()==='停顿时长改按秒记录。')
  console.log('PASS Chrome rendered all 6 expected card edges after incremental capture and reload: B and C share A; B resumes at m7')
 }finally{await ctx.close()}
