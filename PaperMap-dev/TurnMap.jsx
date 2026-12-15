@@ -62,7 +62,7 @@ function Card({data,outline=false}){
 function IndexLine({data,node:n,group}){
  const {jump,editable,rename,remove,openIndexes,toggleIndex}=data
  return <div className="turn-line">
- <Grip data={data} node={n} group={group}/><button className="nodrag turn-jump" data-source={n.uid} title={n.fullText} onClick={()=>jump(n)}><i>{group?'答':'问'}</i><span className="turn-title">{group?.label||n.label}</span>{n.pendingTopic&&<small>待确认</small>}</button>
+ <Grip data={data} node={n} group={group}/><button className="nodrag turn-jump" data-source={n.uid} title={n.fullText} onClick={()=>jump(group?.target||n)}><i>{group?'答':'问'}</i><span className="turn-title">{group?.label||n.label}</span>{n.pendingTopic&&<small>待确认</small>}</button>
  {group?.entries.length>1&&<button className="nodrag" aria-expanded={openIndexes.has(group.key)} title="原文句子索引" onClick={()=>toggleIndex(group.key)}>{group.entries.length}句</button>}
  <button className="nodrag" disabled={!editable} title="编辑节点" onClick={()=>rename(n)}>⋯</button>
  {group&&<button className="nodrag" disabled={!editable} title="删除此回答" onClick={()=>remove(n)}>×</button>}

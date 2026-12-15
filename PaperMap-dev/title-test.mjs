@@ -36,5 +36,22 @@ try{
   return [range.toString(),range.startContainer.parentElement.closest('[data-message-id]').dataset.messageId,range.startOffset]
  })
  assert.deepEqual(location,[opening,'m3',0])
+ await panel.getByPlaceholder('搜索原句或标题').fill('')
+ await chat.evaluate(()=>{
+  const reply=document.querySelector('[data-message-id=m1]')
+  reply.innerHTML='<strong>停顿表达恐惧</strong>。后续材料比较了同一句台词在不同场景中的处理。'
+  const renamed=document.querySelector('[data-message-id=m3]')
+  const bold=document.createElement('b');bold.textContent=renamed.textContent;renamed.replaceChildren(bold)
+ })
+ const summary=panel.locator('[data-turn="m0"] .turn-title').getByText('停顿表达恐惧',{exact:true})
+ await summary.waitFor()
+ await summary.click()
+ await chat.waitForFunction(()=>getSelection().toString()==='停顿表达恐惧')
+ await panel.locator('[data-turn="m2"] .turn-title').filter({hasText:'用标点翻译犹豫语气'}).waitFor()
+ await chat.evaluate(()=>{
+  document.querySelector('[data-message-id=m1]').innerHTML='在这里，<strong>停顿</strong>只是其中一种线索。'
+ })
+ await panel.locator('[data-turn="m0"] .turn-title').filter({hasText:'只是其中一种线索'}).waitFor()
+ console.log('PASS single opening claim, manual title precedence, inline keyword fallback')
  console.log('PASS',labels,'renamed and found after reload; exact original highlight',location)
 }finally{await ctx.close()}

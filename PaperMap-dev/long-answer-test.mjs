@@ -62,5 +62,23 @@ try{
   await verify(card.getByRole('button',{name:last,exact:true}),'a',last)
   await card.getByTitle('原文句子索引').click()
  }
+ // Change formatting without changing any text or offsets. Each topic uses its
+ // own opening claim, while a later bold sentence cannot take over its title.
+ await chat.evaluate(()=>{
+  const lines=document.querySelectorAll('[data-message-id="a"] p')
+  for(const [i,tag] of [[0,'strong'],[lines.length-3,'b'],[lines.length-1,'strong']]){
+   const bold=document.createElement(tag);bold.textContent=lines[i].textContent;lines[i].replaceChildren(bold)
+  }
+ })
+ const claims=[prose[0],sections[1][1][0]]
+ for(const [i,claim] of claims.entries()){
+  const card=nodes.nth(i+1)
+  await card.getByText(claim,{exact:true}).waitFor()
+  await verify(card.locator('.turn-jump'),'a',claim)
+ }
+ assert.equal(await index.count(),0)
+ await panel.reload()
+ await panel.getByText(claims[0],{exact:true}).waitFor()
+ console.log('PASS independent bold opening summaries, formatting-only recapture, exact source highlights and reload')
  console.log('PASS single topic: 1 answer title, '+expected.length+' exact selections; 3 sections → 2 sibling topics; repeated section and duplicate sentences retain their locations')
 }finally{await browser.close()}

@@ -1,11 +1,11 @@
 import {answerGroups} from './answer-index.js'
 // A visible card owns a user message and the assistant messages that follow it.
 export function turnTree(nodes,doc){
- const roles=new Map(doc.rows.map(r=>[r.id,r.role]))
+ const rows=new Map(doc.rows.map(r=>[r.id,r]))
  const cards=new Map(),owner=new Map()
  let lastQuestion
  for(const n of nodes){
-  const user=roles.get(n.id)==='user'
+  const user=rows.get(n.id)?.role==='user'
   const fixed=doc.edits[n.uid]?.quote===n.quote
   let id=lastQuestion||n.id
   if(user)id=n.id
@@ -54,7 +54,7 @@ export function turnTree(nodes,doc){
   }
   for(const id of path)checked.add(id)
  }
- for(const card of cards.values())card.groups=answerGroups(card,doc)
+ for(const card of cards.values())card.groups=answerGroups(card,doc,rows)
  return {cards,owner}
 }
 export function validMove(cards,from,to){

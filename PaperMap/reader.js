@@ -3,10 +3,13 @@ const selector='[data-message-author-role="user"],[data-message-author-role="ass
 let dirty=true,last='',rows=[],rev=0,changed=0
 const session=crypto.randomUUID()
 let scanCache=null,cachePath=''
-new MutationObserver(()=>{scanCache=null;dirty=true;changed=Date.now()}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-message-id','data-message-author-role','data-content-search-unit-key','data-turn-id','data-message-key']})
-function extract(el){
+new MutationObserver(changes=>{
+ if(!changes.some(c=>c.type!=='attributes'||!['class','style'].includes(c.attributeName)||c.target.closest(selector)))return
+ scanCache=null;dirty=true;changed=Date.now()
+}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-message-id','data-message-author-role','data-content-search-unit-key','data-turn-id','data-message-key','class','style']})
+function extract(el,readBold){
  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
- const parts=[],headings=[];let text='',n,prev
+ const parts=[],headings=[],boldRanges=[],weights=new WeakMap();let text='',n,prev
  while(n=walker.nextNode()){
   const p=n.parentElement
   if(!parts.length&&/^(?:Worked for|Thought for|用时|已思考)\s*[0-9分秒小时ms. ]+$/i.test(n.data.trim()))continue
@@ -14,9 +17,17 @@ function extract(el){
   const block=p.closest('li,p,h1,h2,h3,h4,h5,h6,pre,td,div')
   if(prev&&block!==prev)text+='\n'
   if(block!==prev&&block?.matches('h1,h2,h3,h4,h5,h6'))headings.push(text.length)
+  if(readBold){
+   if(!weights.has(p))weights.set(p,Number(getComputedStyle(p).fontWeight)>=600)
+   if(weights.get(p)){
+    const last=boldRanges.at(-1)
+    if(last&&last[1]===text.length)last[1]+=n.length
+    else boldRanges.push([text.length,text.length+n.length])
+   }
+  }
   prev=block;parts.push({n,start:text.length});text+=n.data
  }
- return {text,parts,headings}
+ return {text,parts,headings,boldRanges}
 }
 function scan(){
  if(scanCache&&cachePath===location.pathname)return scanCache
@@ -30,7 +41,7 @@ function scan(){
   const role=e.dataset.messageAuthorRole||unit?.split(':').pop()||(assistant?'assistant':e.dataset.messageRole||'user')
   if(!['user','assistant'].includes(role))continue
   const el=assistant||e.querySelector('[data-markdown-text-style="assistant-message"],.markdown')||e
-  const {text,parts,headings}=extract(el)
+  const {text,parts,headings,boldRanges}=extract(el,role==='assistant')
   if(!text.trim())continue
   let id=e.closest('[data-message-id]')?.dataset.messageId||unit||e.dataset.turnId||e.dataset.messageKey||(fallback&&e.id)
   if(!id){
@@ -39,7 +50,7 @@ function scan(){
    id='text:'+role+':'+h
   }
   const i=seen.get(id)||0;seen.set(id,i+1)
-  out.push({id:i?id+'#'+i:id,role,text,parts,...(headings.length?{headings}:{})})
+  out.push({id:i?id+'#'+i:id,role,text,parts,...(headings.length?{headings}:{}),...(boldRanges.length?{boldRanges}:{})})
  }
  cachePath=location.pathname;scanCache=out
  return out

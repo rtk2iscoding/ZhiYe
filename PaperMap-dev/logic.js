@@ -12,7 +12,7 @@ export function merge(doc,incoming){
    if(old.text!==r.text){
     history[r.id]=[...(history[r.id]||[]),old].slice(-10)
     rows[pos]=r
-   }else if(r.headings||old.headings)rows[pos]=r
+   }else if(r.headings||old.headings||r.boldRanges||old.boldRanges)rows[pos]=r
   }else rows.splice(pos,0,r)
  }
  return {...doc,rows,history}
