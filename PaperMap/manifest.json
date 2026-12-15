@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "version": "0.9.3",
+  "version": "0.9.4",
   "minimum_chrome_version": "116",
   "name": "枝页 · 论文思路图",
   "description": "在侧栏整理 ChatGPT 思路，回到原句。本地保存，可校正和备份。",

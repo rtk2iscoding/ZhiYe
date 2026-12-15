@@ -9,7 +9,7 @@ new MutationObserver(changes=>{
 }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-message-id','data-message-author-role','data-content-search-unit-key','data-turn-id','data-message-key','class','style']})
 function extract(el,readBold){
  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
- const parts=[],headings=[],boldRanges=[],weights=new WeakMap();let text='',n,prev
+ const parts=[],headings=[],listStarts=[],listItems=new Set(),boldRanges=[],weights=new WeakMap();let text='',n,prev
  while(n=walker.nextNode()){
   const p=n.parentElement
   if(!parts.length&&/^(?:Worked for|Thought for|用时|已思考)\s*[0-9分秒小时ms. ]+$/i.test(n.data.trim()))continue
@@ -18,6 +18,8 @@ function extract(el,readBold){
   if(prev&&block!==prev)text+='\n'
   if(block!==prev&&block?.matches('h1,h2,h3,h4,h5,h6'))headings.push(text.length)
   if(readBold){
+   const item=p.closest('ol > li')
+   if(item&&!listItems.has(item)){listItems.add(item);listStarts.push(text.length)}
    if(!weights.has(p))weights.set(p,Number(getComputedStyle(p).fontWeight)>=600)
    if(weights.get(p)){
     const last=boldRanges.at(-1)
@@ -27,7 +29,7 @@ function extract(el,readBold){
   }
   prev=block;parts.push({n,start:text.length});text+=n.data
  }
- return {text,parts,headings,boldRanges}
+ return {text,parts,headings,boldRanges,listStarts}
 }
 function scan(){
  if(scanCache&&cachePath===location.pathname)return scanCache
@@ -41,7 +43,7 @@ function scan(){
   const role=e.dataset.messageAuthorRole||unit?.split(':').pop()||(assistant?'assistant':e.dataset.messageRole||'user')
   if(!['user','assistant'].includes(role))continue
   const el=assistant||e.querySelector('[data-markdown-text-style="assistant-message"],.markdown')||e
-  const {text,parts,headings,boldRanges}=extract(el,role==='assistant')
+  const {text,parts,headings,boldRanges,listStarts}=extract(el,role==='assistant')
   if(!text.trim())continue
   let id=e.closest('[data-message-id]')?.dataset.messageId||unit||e.dataset.turnId||e.dataset.messageKey||(fallback&&e.id)
   if(!id){
@@ -50,7 +52,7 @@ function scan(){
    id='text:'+role+':'+h
   }
   const i=seen.get(id)||0;seen.set(id,i+1)
-  out.push({id:i?id+'#'+i:id,role,text,parts,...(headings.length?{headings}:{}),...(boldRanges.length?{boldRanges}:{})})
+  out.push({id:i?id+'#'+i:id,role,text,parts,...(listStarts.length?{listStarts}:{}),...(headings.length?{headings}:{}),...(boldRanges.length?{boldRanges}:{})})
  }
  cachePath=location.pathname;scanCache=out
  return out

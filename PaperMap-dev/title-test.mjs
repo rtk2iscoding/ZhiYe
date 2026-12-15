@@ -39,19 +39,26 @@ try{
  await panel.getByPlaceholder('搜索原句或标题').fill('')
  await chat.evaluate(()=>{
   const reply=document.querySelector('[data-message-id=m1]')
-  reply.innerHTML='<strong>停顿表达恐惧</strong>。后续材料比较了同一句台词在不同场景中的处理。'
+  reply.innerHTML='<strong>台词的停顿能够表达人物的恐惧</strong>。后续材料比较了同一句台词在不同场景中的处理。'
   const renamed=document.querySelector('[data-message-id=m3]')
   const bold=document.createElement('b');bold.textContent=renamed.textContent;renamed.replaceChildren(bold)
  })
- const summary=panel.locator('[data-turn="m0"] .turn-title').getByText('停顿表达恐惧',{exact:true})
+ const summary=panel.locator('[data-turn="m0"] .turn-title').getByText('台词的停顿能够表达人物的恐惧',{exact:true})
  await summary.waitFor()
  await summary.click()
- await chat.waitForFunction(()=>getSelection().toString()==='停顿表达恐惧')
+ await chat.waitForFunction(()=>getSelection().toString()==='台词的停顿能够表达人物的恐惧')
  await panel.locator('[data-turn="m2"] .turn-title').filter({hasText:'用标点翻译犹豫语气'}).waitFor()
  await chat.evaluate(()=>{
   document.querySelector('[data-message-id=m1]').innerHTML='在这里，<strong>停顿</strong>只是其中一种线索。'
  })
  await panel.locator('[data-turn="m0"] .turn-title').filter({hasText:'只是其中一种线索'}).waitFor()
+ const claim='你不仅研究某句话中的情绪如何被翻译，还能研究同一人物的语言如何随着关系变化而产生不同的情绪意义，以及中文字幕如何呈现这些变化。'
+ await chat.evaluate(claim=>{
+  document.querySelector('[data-message-id=m1]').innerHTML='<span>我认为 <strong>Translation of Emotional Shifts in Character Relationships（人物关系中情绪变化的翻译）</strong> 是一个很值得深入探索的方向。</span><div>它最大的优势是：<strong>'+claim+'</strong></div><div>建议优先收集约 12-15 个例子。</div>'
+ },claim)
+ const picked=panel.locator('[data-turn="m0"] .turn-title').getByText(claim,{exact:true})
+ await picked.waitFor();await picked.click()
+ await chat.waitForFunction(s=>getSelection().toString()===s,claim,{timeout:4000})
  console.log('PASS single opening claim, manual title precedence, inline keyword fallback')
  console.log('PASS',labels,'renamed and found after reload; exact original highlight',location)
 }finally{await ctx.close()}

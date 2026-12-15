@@ -12,7 +12,7 @@ export function merge(doc,incoming){
    if(old.text!==r.text){
     history[r.id]=[...(history[r.id]||[]),old].slice(-10)
     rows[pos]=r
-   }else if(r.headings||old.headings||r.boldRanges||old.boldRanges)rows[pos]=r
+   }else if(r.headings||old.headings||r.boldRanges||old.boldRanges||r.listStarts||old.listStarts)rows[pos]=r
   }else rows.splice(pos,0,r)
  }
  return {...doc,rows,history}
@@ -51,7 +51,7 @@ export function route(doc){
   // Repeated checklist items and option lists introduce choices; treat prose discussing
   // two previously offered topics as separate passages.
   const passages=mentions.filter((o,i)=>o?.source&&!o.aliases.includes(parts[i][0].trim().toLowerCase())&&!/^\s*(?:[-*•#]|\d+[.)、])/.test(parts[i][0]))
-  const sections=r.role==='assistant'?answerSections(parts,before,r.headings):new Map()
+  const sections=r.role==='assistant'?answerSections(parts,before,r):new Map()
   if(sections.size)groups.push({owner:before,options:[...new Set(sections.values())]})
   const splitAnswer=sections.size>0||new Set(passages).size>1
   for(const [partIndex,m] of parts.entries()){
@@ -117,6 +117,7 @@ export function route(doc){
    if(!parent&&kind!=='回复')kind='思路'
    const node={uid,id:r.id,start,quote,kind,parent:parent?.uid,version,root:parent?.root||uid,label:fix?.quote===quote&&fix.label||quote,depth:parent?parent.depth+1:0}
    if(splitAnswer)node.splitAnswer=true
+   if(sections.get(partIndex)?.headingLabel)node.headingLabel=sections.get(partIndex).headingLabel
    if(pendingTopic&&!fix)node.pendingTopic=pendingTopic
    nodes.push(node);seen.set(uid,node)
    if(option&&!option.tip)node.topicSource=option.source.uid

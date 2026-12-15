@@ -68,3 +68,45 @@ assert.match(longTitle[0].label,/^读者识别语气强度/)
 assert.ok([...longTitle[0].label].length<=20)
 assert.equal([...longTitle[1].label].length,20)
 assert.ok(longTitle[1].label.endsWith('…'))
+
+import {turnTree} from './turns.js'
+function displayAnswer(text,bold=[],extra={}){
+ const boldRanges=bold.map(s=>[text.indexOf(s),text.indexOf(s)+s.length])
+ const doc={...start,...extra,rows:[row('谈谈研究方向。',0),{id:'a',role:'assistant',text,boldRanges}]}
+ const {cards}=turnTree(build(doc),doc)
+ return [...cards.values()].flatMap(c=>c.groups)
+}
+const verdict='译者需要结合人物关系判断台词中的情绪。'
+for(const lead of ['它最大的优势是：','结论：','核心观点是：']){
+ const text='这个方向有讨论空间。\n'+lead+verdict+'\n建议优先收集约 12-15 个例子。'
+ assert.equal(displayAnswer(text,[verdict])[0].target.quote,verdict)
+}
+for(const prefix of ['先看背景。\n再看条件。\n','先看背景。再看条件。举一个例子。','说明中间提到']){
+ const text=prefix+verdict
+ const g=displayAnswer(text,[verdict])[0]
+ assert.equal(g.target,undefined)
+ assert.equal(g.label,displayAnswer(text)[0].label)
+}
+for(const word of ['短术语','Translation of Emotional Shifts in Character Relationships','人物关系中不同情绪变化的翻译']){
+ const text=word+' 是一个值得探索的方向。'
+ assert.equal(displayAnswer(text,[word])[0].target,undefined)
+}
+for(const name of ['International Association of Translation Studies。','中国电影艺术与文化研究院。']){
+ const result=displayAnswer(name+'\n建议从人物语气入手。',[name])[0]
+ assert.equal(result.target,undefined)
+}
+const numbered=['Ambiguity in Dialogue（台词的模糊性）','Implicit Threats and Hidden Intentions（隐性威胁与隐藏意图）','Suspense through Information Withholding（信息留白与悬念）']
+const introduction='一、这一部分具体可以写什么？\n我建议分成三个分析角度。'
+for(const style of ['arabic','chinese','bold']){
+ const headings=numbered.map((s,i)=>style==='arabic'?(i+1)+'. '+s:style==='chinese'?'一二三'[i]+'、'+s:s)
+ const text=[introduction,...headings.map(h=>h+'\n这里分析台词如何暗示人物关系。\n分析重点：\n逐例对比两种字幕。')].join('\n')
+ const groups=displayAnswer(text,style==='bold'?headings:[])
+ assert.equal(groups.length,4)
+ assert.ok(groups[0].entries.some(e=>e.quote==='我建议分成三个分析角度。'))
+ for(const [i,h] of headings.entries()){
+  assert.equal(groups[i+1].label,numbered[i].slice(0,19)+'…')
+  assert.equal(groups[i+1].node.quote,h)
+ }
+}
+for(const text of ['1. Affection\n爱意\n2. Obsession\n执念','1. 第一种方法\n2. 第二种方法','1. 话题标题\n这是一段完整的解释正文。'])assert.equal(displayAnswer(text).length,1)
+console.log('PASS bold-claim window, exact text, term rejection, rarity fallback, three heading formats, introduction and list guards')

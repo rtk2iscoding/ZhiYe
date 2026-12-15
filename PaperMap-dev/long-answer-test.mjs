@@ -79,6 +79,30 @@ try{
  assert.equal(await index.count(),0)
  await panel.reload()
  await panel.getByText(claims[0],{exact:true}).waitFor()
+ const angles=['Ambiguity in Dialogue（台词的模糊性）','Implicit Threats and Hidden Intentions（隐性威胁与隐藏意图）','Suspense through Information Withholding（信息留白与悬念）']
+ await chat.goto('https://chatgpt.com/c/numbered-analysis')
+ await chat.evaluate(angles=>{
+  const a=document.querySelector('[data-message-id="a"]')
+  a.innerHTML='<p>一、这一部分具体可以写什么？</p><p>我建议分成三个分析角度。</p><ol></ol>'
+  for(const title of angles){
+   const li=document.createElement('li')
+   const heading=document.createElement('p');heading.textContent=title;li.append(heading)
+   li.insertAdjacentHTML('beforeend','<p>这里解释对白、语气与叙事信息的作用。</p><p><strong>分析重点：</strong>检查译文保留的线索。</p>')
+   a.querySelector('ol').append(li)
+  }
+ },angles)
+ await panel.waitForFunction(()=>document.querySelectorAll('[data-turn]').length===4)
+ for(const [i,title] of angles.entries()){
+  const card=nodes.nth(i+1),jump=card.locator('.turn-jump')
+  assert.equal(await jump.locator('.turn-title').textContent(),title.slice(0,19)+'…')
+  await verify(jump,'a',title)
+  const id=await card.getAttribute('data-turn')
+  const edge=panel.locator('.react-flow__edge')
+  assert.ok((await edge.evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')))).some(label=>label?.includes('from q to '+id)))
+ }
+ await nodes.first().getByTitle('原文句子索引').click()
+ await verify(nodes.first().getByRole('button',{name:'我建议分成三个分析角度。',exact:true}),'a','我建议分成三个分析角度。')
+ console.log('PASS ordered DOM list: three sibling heading summaries, three source jumps and preserved introduction')
  console.log('PASS independent bold opening summaries, formatting-only recapture, exact source highlights and reload')
  console.log('PASS single topic: 1 answer title, '+expected.length+' exact selections; 3 sections → 2 sibling topics; repeated section and duplicate sentences retain their locations')
 }finally{await browser.close()}

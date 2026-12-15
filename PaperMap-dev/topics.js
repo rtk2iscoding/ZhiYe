@@ -73,22 +73,46 @@ export function addOptions(groups,owner,text){
 
 // Treat a heading as a section only when followed by explanatory prose. A bare
 // vocabulary list or a sequence of suggested directions is still one answer.
-export function answerSections(parts,owner,headingOffsets){
- if(!owner)return new Map()
- const semantic=new Set(Array.isArray(headingOffsets)?headingOffsets:[])
+export function answerSections(parts,owner,row){
+ const sections=new Map()
+ if(!owner)return sections
+ const heads=new Set(row.headings||[]),items=new Set(row.listStarts||[])
  const headers=[]
- let section
  for(const [index,part] of parts.entries()){
-  const text=part[0].trim()
-  const match=text.match(/^(?:#{1,6}\s+|(?:[一二三四五六七八九十]+、|\d+[.)、])\s*|\*\*)([^。！？!?：:\n]{2,48}?)(?:\*\*)?[：:]?$/)
-  if(match||semantic.has(part.index)){
-   section={index,name:match?match[1].trim():text,body:false}
-   headers.push(section)
-  }else if(section&&text.length>=8)section.body=true
+  const text=part[0].trim(),start=part.index+part[0].indexOf(text),end=start+text.length
+  const numbered=text.match(/^(?:(\d+)[.)、）]|([一二三四五六七八九十百]+)、)\s*(.+)$/)
+  const markdown=text.match(/^(?:#{1,6}\s+(.+)|\*\*(.+)\*\*)$/)
+  const nextLine=row.text.indexOf('\n',end)
+  const wholeLine=!row.text.slice(row.text.lastIndexOf('\n',start-1)+1,start).trim()&&
+   !row.text.slice(end,nextLine<0?row.text.length:nextLine).trim()
+  if(!wholeLine)continue
+  const bold=row.boldRanges?.some(r=>Array.isArray(r)&&r[0]<=start&&r[1]>=end)
+  if(!numbered&&!markdown&&!heads.has(start)&&!items.has(start)&&!bold)continue
+  const name=clean(numbered?.[3]||markdown?.[1]||markdown?.[2]||text).replace(/[：:]$/,'').trim()
+  if(!name||/[。！？!?；;]$/.test(name)||/^(分析重点|说明|要点|例子|示例|例如|总结)$/.test(name))continue
+  const family=numbered?.[2]?'chinese':numbered||items.has(start)?'numbered':heads.has(start)?'semantic':'formatted'
+  headers.push({index,name,family})
  }
- const groups=[],valid=headers.filter(h=>h.body)
- addOptions(groups,owner,valid.map(h=>'# '+h.name).join('\n'))
- const group=groups[0]
- if(!group||group.options.length<2)return new Map()
- return new Map(valid.map(h=>[h.index,matchOption(groups,h.name,owner.version,owner.root)]).filter(([,o])=>o?.source))
+ // Select a peer series. A lone outer heading or repeated "analysis points"
+ // inside a numbered section must not become a sibling.
+ for(const family of ['numbered','chinese','formatted','semantic']){
+  const peers=headers.filter(h=>h.family===family)
+  if(new Set(peers.map(h=>h.name)).size<2)continue
+  const names=new Map()
+  for(const [i,h] of peers.entries()){
+   const body=parts.slice(h.index+1,peers[i+1]?.index??parts.length)
+   if(!body.some(m=>{const t=m[0].trim();return t.length>=8&&(/[。！？.!?]$/.test(t)||/[，,]/.test(t)||/[\u3400-\u9fff]{10}/.test(t))}))continue
+   let opt=names.get(h.name)
+   if(!opt){
+    const full=normalize(h.name),bilingual=full.match(/^(.+?)[（(]([^（）()]+)[）)]$/)
+    opt={aliases:[full,...(bilingual?[bilingual[1].trim(),bilingual[2].trim()]:[])],source:owner,tip:null}
+    if(family!=='semantic')opt.headingLabel=h.name
+    names.set(h.name,opt)
+   }
+   sections.set(h.index,opt)
+  }
+  if(names.size>=2)return sections
+  sections.clear()
+ }
+ return sections
 }
